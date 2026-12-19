@@ -95,7 +95,7 @@ static void lilac_survivor_damage_init_maps()
 	weapon_dmg_threshold.SetValue("prop_minigun_l4d1", 403);
 
 	/* Melee. */
-	weapon_dmg_threshold.SetValue("melee", 588);
+	weapon_dmg_threshold.SetValue("melee", 630);
 	weapon_dmg_threshold.SetValue("chainsaw", 1155);
 
 	lilac_survivor_damage_load_file();

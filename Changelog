@@ -1,3 +1,6 @@
+1.8.7
+- Survivor Damage Module: raise the melee limit from 588 to 630. Servers where a melee hit deals 300 to the Tank flagged and banned players for two normal swings.
+
 1.8.6
 - Survivor Damage Module: the limit of each weapon can be set in configs/lilac_survivor_damage.cfg (L4D2), for servers whose plugins change weapon damage. 0 turns the weapon off.
 - Add the lilac_survivor_damage_reload command, and lilac_ban_status lists the survivor damage limits in use.
