@@ -17,16 +17,71 @@
 */
 
 static int aimbot_detection[MAXPLAYERS + 1];
-static int aimbot_autoshoot[MAXPLAYERS + 1];
 static int aimbot_timertick[MAXPLAYERS + 1];
-static int aimbot_smooth_streak[MAXPLAYERS + 1];
+
+/* Which shot of a kill is checked. */
+#define AIM_CURRENT  0 /* Found by time. Decides the detections. */
+#define AIM_EXACT    1 /* The one that killed. Log only. */
+
+/* Values of "exact" when there is no shot to check. */
+#define AIM_NOT_FOUND  -1
+#define AIM_SKIPPED    -2
+
+static int aimbot_autoshoot[MAXPLAYERS + 1][2];
+static int aimbot_smooth_streak[MAXPLAYERS + 1][2];
+
+enum struct AimCheck {
+	bool hit;
+	int flags;
+	float delta;
+	float total;
+	float final_dist; /* -1 when the snap test was skipped. */
+}
+
+/* Last shot of each player, from weapon_fire. */
+static int aimbot_fire_index[MAXPLAYERS + 1];
+static int aimbot_fire_tick[MAXPLAYERS + 1];
+
+/* Per map counters, for the session line. */
+enum {
+	AIMSTAT_KILLS,
+	AIMSTAT_SKIPPED,
+	AIMSTAT_NO_SHOT,
+	AIMSTAT_SAME,
+	AIMSTAT_AFTER,
+	AIMSTAT_BEFORE,
+	AIMSTAT_FLAG_CURRENT,
+	AIMSTAT_FLAG_EXACT,
+	AIMSTAT_MAX
+};
+static int aimbot_stats[MAXPLAYERS + 1][AIMSTAT_MAX];
 
 void lilac_aimbot_reset_client(int client)
 {
 	aimbot_detection[client] = 0;
-	aimbot_autoshoot[client] = 0;
 	aimbot_timertick[client] = 0;
-	aimbot_smooth_streak[client] = 0;
+	aimbot_fire_index[client] = 0;
+	aimbot_fire_tick[client] = -1;
+
+	for (int i = 0; i < 2; i++) {
+		aimbot_autoshoot[client][i] = 0;
+		aimbot_smooth_streak[client][i] = 0;
+	}
+
+	for (int i = 0; i < AIMSTAT_MAX; i++)
+		aimbot_stats[client][i] = 0;
+}
+
+/* Fired before the bullet does damage, inside the same command. */
+public void event_weapon_fire(Event event, const char[] name, bool dontBroadcast)
+{
+	int client = GetClientOfUserId(event.GetInt("userid"));
+
+	if (!is_player_valid(client))
+		return;
+
+	aimbot_fire_index[client] = playerinfo_index[client];
+	aimbot_fire_tick[client] = GetGameTickCount();
 }
 
 int lilac_aimbot_get_client_detections(int client)
@@ -63,14 +118,40 @@ public Action event_player_death(Event event, const char[] name, bool dontBroadc
 	if (strcmp(wep, "hegrenade") == 0)
 		return Plugin_Continue;
 	
-	event_death_shared(attackerid,
-		attacker_client,
-		client, false);
-	
+	if (g_bGame != Engine_Left4Dead2 || !(icvar[CVAR_TELEMETRY] & TELEMETRY_AIMBOT)) {
+		event_death_shared(attackerid, attacker_client, client, false);
+		return Plugin_Continue;
+	}
+
+	int zclass = GetEntProp(client, Prop_Send, "m_zombieClass");
+	bool infected = 1 <= zclass <= 8;
+	int exact = AIM_NOT_FOUND;
+
+	/* The death of a survivor can come after an animation, not with the shot. */
+	if (!infected || !(event.GetInt("type") & AIMBOT_BULLET_DMG))
+		exact = AIM_SKIPPED;
+	/* The kill happens inside the command that fired the shot. */
+	else if (is_player_valid(attacker_client)
+		&& aimbot_fire_tick[attacker_client] == GetGameTickCount()
+		&& aimbot_fire_index[attacker_client] == playerinfo_index[attacker_client])
+		exact = playerinfo_index[attacker_client];
+
+	int hitgroup = HasEntProp(client, Prop_Data, "m_LastHitGroup")
+		? GetEntProp(client, Prop_Data, "m_LastHitGroup") : -1;
+	char info[256];
+	FormatEx(info, sizeof(info),
+		"Victim: %s | Weapon: %s | Headshot: %d | HitGroup: %d | ServerTick: %d | DemoTick: %d",
+		infected ? inf_dmg_class_name[zclass] : "Survivor", wep,
+		event.GetBool("headshot"), hitgroup,
+		GetGameTickCount(), lilac_demo_tick());
+
+	event_death_shared(attackerid, attacker_client, client, false, exact, info);
+
 	return Plugin_Continue;
 }
 
-void event_death_shared(int userid, int client, int victim, bool skip_delta)
+void event_death_shared(int userid, int client, int victim, bool skip_delta,
+	int exact = AIM_SKIPPED, const char[] info = "")
 {
 	DataPack pack;
 	float killpos[3], deathpos[3];
@@ -89,6 +170,12 @@ void event_death_shared(int userid, int client, int victim, bool skip_delta)
 		lilac_aimlock_light_test(client);
 
 	if (!icvar[CVAR_AIMBOT])
+		return;
+
+	/* The game reports a Tank's death when its animation ends, so the
+	 * aim of that moment says nothing about the shots that killed it. */
+	if (g_bGame == Engine_Left4Dead2
+		&& GetEntProp(victim, Prop_Send, "m_zombieClass") == L4D2_ZC_TANK)
 		return;
 
 	/* Prevent multiple aimbot timer checks on the same tick. */
@@ -110,6 +197,9 @@ void event_death_shared(int userid, int client, int victim, bool skip_delta)
 	pack.WriteFloat(deathpos[0]);
 	pack.WriteFloat(deathpos[1]);
 	pack.WriteFloat(deathpos[2]);
+	pack.WriteCell(exact);
+	pack.WriteFloat(exact < 0 ? 0.0 : playerinfo_time_usercmd[client][exact]);
+	pack.WriteString(info);
 }
 
 public Action timer_check_aimbot(Handle timer, DataPack pack)
@@ -118,41 +208,11 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
     int client;
     int fallback;
     int shotindex = -1;
-    int detected = 0;
-    float delta = 0.0;
-    float tdelta = 0.0;
-    float total_delta = 0.0;
-    float aimdist, laimdist;
-    float ideal[3], ang[3], lang[3];
     float killpos[3], deathpos[3];
     bool skip_snap = false;
     bool skip_autoshoot = false;
     bool skip_repeat = false;
-    int total_analysis_ticks = 0;
-    int converge_ticks = 0;
-
-    int   sm_n = 0;
-    int   sm_jerk_count = 0;
-    float sm_sum = 0.0;
-    float sm_sq  = 0.0;
-    float sm_total_jerk = 0.0;
-    float sm_last_tdelta = -1.0;
-    float sm_total_delta = 0.0;
-
-    #if LILAC_ANGLE_METRIC_DEBUG
-        float tr_aimdist = 0.0, tr_laimdist = 0.0;
-        float tr_delta = 0.0, tr_tdelta = 0.0, tr_total_delta = 0.0;
-        int   tr_detected = 0;
-        bool  tr_on = (icvar[CVAR_TELEMETRY] & TELEMETRY_AIMBOT) != 0;
-    #endif
-
-    /* Declared at function scope so bypass telemetry can access them
-     * without recomputing inside the smooth block. */
-    float sm_cv = 99.0;
-    float sm_avg_jerk = 0.0;
-
-    bool flag_smooth = false;
-    bool flag_jitter = false;
+    char info[256];
 
     pack.Reset();
     client = GetClientOfUserId(pack.ReadCell());
@@ -164,6 +224,9 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
     deathpos[0] = pack.ReadFloat();
     deathpos[1] = pack.ReadFloat();
     deathpos[2] = pack.ReadFloat();
+    int exact = pack.ReadCell();
+    float exact_time = pack.ReadFloat();
+    pack.ReadString(info, sizeof(info));
 
     /* Killer may have left the game, cancel. */
     if (!is_player_valid(client))
@@ -199,6 +262,62 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
         /* Don't detect the same shot twice. */
         playerinfo_actions[client][shotindex] = 0;
     }
+
+    AimCheck check;
+    aimbot_check_shot(client, shotindex, AIM_CURRENT, killpos, deathpos,
+        skip_snap, skip_autoshoot, skip_repeat, check);
+
+    bool net_vetoed = lilac_network_vetoed(client);
+
+    if (info[0])
+        aimbot_compare_shot(client, shotindex, check, exact, exact_time,
+            killpos, deathpos, skip_snap, net_vetoed, info);
+
+    if (check.hit)
+        lilac_detected_aimbot(client, check.delta, check.total, check.flags, net_vetoed);
+
+    return Plugin_Continue;
+}
+
+/* Runs the aim tests on one shot. */
+static void aimbot_check_shot(int client, int shotindex, int method,
+    const float killpos[3], const float deathpos[3],
+    bool skip_snap, bool skip_autoshoot, bool skip_repeat, AimCheck result)
+{
+    int ind;
+    int detected = 0;
+    float delta = 0.0;
+    float tdelta = 0.0;
+    float total_delta = 0.0;
+    float aimdist, laimdist;
+    float ideal[3], ang[3], lang[3];
+    int total_analysis_ticks = 0;
+    int converge_ticks = 0;
+
+    int   sm_n = 0;
+    int   sm_jerk_count = 0;
+    float sm_sum = 0.0;
+    float sm_sq  = 0.0;
+    float sm_total_jerk = 0.0;
+    float sm_last_tdelta = -1.0;
+    float sm_total_delta = 0.0;
+
+    #if LILAC_ANGLE_METRIC_DEBUG
+        float tr_aimdist = 0.0, tr_laimdist = 0.0;
+        float tr_delta = 0.0, tr_tdelta = 0.0, tr_total_delta = 0.0;
+        int   tr_detected = 0;
+        bool  tr_on = method == AIM_CURRENT && (icvar[CVAR_TELEMETRY] & TELEMETRY_AIMBOT) != 0;
+    #endif
+
+    /* Declared at function scope so bypass telemetry can access them
+     * without recomputing inside the smooth block. */
+    float sm_cv = 99.0;
+    float sm_avg_jerk = 0.0;
+
+    bool flag_smooth = false;
+    bool flag_jitter = false;
+
+    result.final_dist = -1.0;
 
     if (skip_snap)
         skip_repeat = true;
@@ -298,6 +417,7 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
 
         /* Calculated once here — used by both smooth block and bypass telemetry below. */
         float final_dist = angle_delta(playerinfo_angles[client][shotindex], ideal);
+        result.final_dist = final_dist;
 
         #if LILAC_ANGLE_METRIC_DEBUG
             /* Log only what is worth calibrating: disagreements, real detections,
@@ -326,7 +446,7 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
             sm_avg_jerk = sm_total_jerk / float(sm_jerk_count);
 
             /* Log telemetry to a separate file for threshold calibration. */
-            if (sm_cv < 0.28 && sm_avg_jerk < 0.04)
+            if (method == AIM_CURRENT && sm_cv < 0.28 && sm_avg_jerk < 0.04)
                 lilac_log_smooth_telemetry(client, sm_n, sm_cv, sm_avg_jerk, sm_total_delta, final_dist);
 
             /* Counts towards a detection once it repeats, see below. */
@@ -368,7 +488,7 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
         }
 
         /* Bypass telemetry — log only, no detection yet. */
-        if (final_dist < 5.0
+        if (method == AIM_CURRENT && final_dist < 5.0
             && total_analysis_ticks >= time_to_ticks(0.2)
             && post_total_ticks >= time_to_ticks(0.1))
         {
@@ -388,15 +508,13 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
         /* Smooth/Jitter alone aren't calibrated enough to ban on the first
          * hit. Only count them once they repeat, same idea as Autoshoot. */
         if (flag_smooth || flag_jitter) {
-            if (detected || ++aimbot_smooth_streak[client] > 1)
+            if (detected || ++aimbot_smooth_streak[client][method] > 1)
                 detected |= (flag_smooth ? AIMBOT_FLAG_SMOOTH : 0) | (flag_jitter ? AIMBOT_FLAG_JITTER : 0);
         }
         else {
-            aimbot_smooth_streak[client] = 0;
+            aimbot_smooth_streak[client][method] = 0;
         }
     }
-
-    bool net_vetoed = lilac_network_vetoed(client);
 
     /* Angle-repeat test. */
     if (skip_repeat == false) {
@@ -439,14 +557,14 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
         }
 
         if (tmp == 1) {
-            if (detected || ++aimbot_autoshoot[client] > 1)
+            if (detected || ++aimbot_autoshoot[client][method] > 1)
                 detected |= AIMBOT_FLAG_AUTOSHOOT;
         }
         else if (tmp == 2 && detected) {
             detected |= AIMBOT_FLAG_AUTOSHOOT;
         }
         else {
-            aimbot_autoshoot[client] = 0;
+            aimbot_autoshoot[client][method] = 0;
         }
     }
 
@@ -454,10 +572,104 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
     if (flag_smooth) log_flags |= AIMBOT_FLAG_SMOOTH;
     if (flag_jitter) log_flags |= AIMBOT_FLAG_JITTER;
 
-    if (detected || total_delta > AIMBOT_MAX_TOTAL_DELTA)
-        lilac_detected_aimbot(client, delta, total_delta, log_flags, net_vetoed);
+    result.hit = detected || total_delta > AIMBOT_MAX_TOTAL_DELTA;
+    result.flags = log_flags;
+    result.delta = delta;
+    result.total = total_delta;
+}
 
-    return Plugin_Continue;
+/* Log only: checks the shot that killed and compares it with the current one. */
+static void aimbot_compare_shot(int client, int shotindex, AimCheck current,
+    int exact, float exact_time, const float killpos[3], const float deathpos[3],
+    bool skip_snap, bool net_vetoed, const char[] info)
+{
+    AimCheck check;
+    char sCurrent[160], sExact[160], sOffset[16], sMessage[768];
+
+    aimbot_stats[client][AIMSTAT_KILLS]++;
+
+    if (current.hit)
+        aimbot_stats[client][AIMSTAT_FLAG_CURRENT]++;
+
+    strcopy(sOffset, sizeof(sOffset), "?");
+
+    if (exact == AIM_SKIPPED) {
+        aimbot_stats[client][AIMSTAT_SKIPPED]++;
+        strcopy(sExact, sizeof(sExact), "skipped (no bullet, or a survivor died)");
+    }
+    /* The history slot may have been written again since the kill. */
+    else if (exact == AIM_NOT_FOUND || playerinfo_time_usercmd[client][exact] != exact_time) {
+        aimbot_stats[client][AIMSTAT_NO_SHOT]++;
+        strcopy(sExact, sizeof(sExact), "skipped (shot not found)");
+    }
+    else {
+        aimbot_check_shot(client, exact, AIM_EXACT, killpos, deathpos,
+            skip_snap, false, false, check);
+        aimbot_describe_check(check, sExact, sizeof(sExact));
+
+        /* Commands between the two shots, the short way around the ring. */
+        int offset = wrap_index(shotindex - exact);
+        if (offset > CMD_LENGTH / 2)
+            offset -= CMD_LENGTH;
+
+        aimbot_stats[client][offset > 0 ? AIMSTAT_AFTER : (offset < 0 ? AIMSTAT_BEFORE : AIMSTAT_SAME)]++;
+        FormatEx(sOffset, sizeof(sOffset), "%d", offset);
+
+        if (check.hit)
+            aimbot_stats[client][AIMSTAT_FLAG_EXACT]++;
+    }
+
+    /* Clean kills are only counted. */
+    if (!current.hit && !check.hit)
+        return;
+
+    aimbot_describe_check(current, sCurrent, sizeof(sCurrent));
+
+    FormatEx(sMessage, sizeof(sMessage),
+        "kill: %s | Distance: %.0f | ShotOffset: %s | Current: %s | Exact: %s | Vetoed: %d%s",
+        info, GetVectorDistance(killpos, deathpos), sOffset, sCurrent, sExact, net_vetoed,
+        (current.hit != check.hit) ? " <<< DISAGREE" : "");
+
+    lilac_log_aimbot_shot(client, sMessage);
+}
+
+static void aimbot_describe_check(AimCheck check, char[] buffer, int maxlen)
+{
+    char sFlags[128];
+    aimbot_flag_names(check.flags, check.total, sFlags, sizeof(sFlags));
+
+    FormatEx(buffer, maxlen, "%s%s (Delta %.0f, Total %.0f, Final %.1f)",
+        check.hit ? "FLAGGED" : "clean", sFlags, check.delta, check.total, check.final_dist);
+}
+
+static void aimbot_flag_names(int flags, float td, char[] buffer, int maxlen)
+{
+    FormatEx(buffer, maxlen, "%s%s%s%s%s%s%s",
+            ((flags & AIMBOT_FLAG_SNAP)      ? " Aim-Snap"        : ""),
+            ((flags & AIMBOT_FLAG_SNAP2)     ? " Aim-Snap2"       : ""),
+            ((flags & AIMBOT_FLAG_AUTOSHOOT) ? " Autoshoot"       : ""),
+            ((flags & AIMBOT_FLAG_REPEAT)    ? " Angle-Repeat"    : ""),
+            ((flags & AIMBOT_FLAG_SMOOTH)    ? " Smooth-Converge" : ""),
+            ((flags & AIMBOT_FLAG_JITTER)    ? " Jitter"          : ""),
+            ((td > AIMBOT_MAX_TOTAL_DELTA)   ? " Total-Delta"     : ""));
+}
+
+/* One line per player and map, normal players included. */
+void lilac_aimbot_log_session(int client)
+{
+    if (!aimbot_stats[client][AIMSTAT_KILLS])
+        return;
+
+    char sMessage[256];
+    FormatEx(sMessage, sizeof(sMessage),
+        "session: Kills: %d | Skipped: %d | ShotNotFound: %d | SameShot: %d | CurrentIsLater: %d | CurrentIsEarlier: %d | FlaggedCurrent: %d | FlaggedExact: %d",
+        aimbot_stats[client][AIMSTAT_KILLS], aimbot_stats[client][AIMSTAT_SKIPPED],
+        aimbot_stats[client][AIMSTAT_NO_SHOT], aimbot_stats[client][AIMSTAT_SAME],
+        aimbot_stats[client][AIMSTAT_AFTER], aimbot_stats[client][AIMSTAT_BEFORE],
+        aimbot_stats[client][AIMSTAT_FLAG_CURRENT], aimbot_stats[client][AIMSTAT_FLAG_EXACT]);
+
+    lilac_log_aimbot_shot(client, sMessage);
+    aimbot_stats[client][AIMSTAT_KILLS] = 0;
 }
 
 static void lilac_detected_aimbot(int client, float delta, float td, int flags, bool net_vetoed)
@@ -477,18 +689,11 @@ static void lilac_detected_aimbot(int client, float delta, float td, int flags, 
         Format(sNet, sizeof(sNet), " | NETWORK VETO {%s}", sNetData);
     }
 
-    char sDetails[512];
+    char sDetails[512], sFlags[128];
+    aimbot_flag_names(flags, td, sFlags, sizeof(sFlags));
     Format(sDetails, sizeof(sDetails),
-            "Detection: %d | Delta: %.0f | TotalDelta: %.0f | Detected:%s%s%s%s%s%s%s%s",
-            aimbot_detection[client], delta, td,
-            ((flags & AIMBOT_FLAG_SNAP)      ? " Aim-Snap"        : ""),
-            ((flags & AIMBOT_FLAG_SNAP2)     ? " Aim-Snap2"       : ""),
-            ((flags & AIMBOT_FLAG_AUTOSHOOT) ? " Autoshoot"       : ""),
-            ((flags & AIMBOT_FLAG_REPEAT)    ? " Angle-Repeat"    : ""),
-            ((flags & AIMBOT_FLAG_SMOOTH)    ? " Smooth-Converge" : ""),
-            ((flags & AIMBOT_FLAG_JITTER)    ? " Jitter"          : ""),
-            ((td > AIMBOT_MAX_TOTAL_DELTA)   ? " Total-Delta"     : ""),
-            sNet);
+            "Detection: %d | Delta: %.0f | TotalDelta: %.0f | Detected:%s%s",
+            aimbot_detection[client], delta, td, sFlags, sNet);
 
     lilac_save_player_details(client, sDetails);
 
