@@ -45,7 +45,7 @@ void Database_OnConfigExecuted()
 public void OnDatabaseConnected(Database db, const char[] error, any data)
 {
 	if (!db) {
-		LogError("Couldn't connect to the database. Please verify your config.");
+		LogError("Couldn't connect to the database (%s). Please verify your config.", error);
 		return;
 	}
 	lil_db = db;
