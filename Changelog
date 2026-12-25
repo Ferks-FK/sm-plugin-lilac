@@ -1,3 +1,14 @@
+1.8.10
+- Aimbot: with lilac_telemetry 1 (L4D2), also check the exact shot that killed and compare it with the one the module picks, in lilac_aimbot_shot.log. It never changes a decision.
+- Aimbot: ignore Tank kills (L4D2). The game reports the death when the animation ends, so the aim checked was not the one of the kill.
+
+1.8.9
+- Speedhack: with lilac_telemetry 2, log the time a client creates beyond real time (created:), measured by command numbers, in lilac_speedhack_shadow.log, and one line per player and map (session:). It replaces the command balance. Detections and bans are unchanged.
+
+1.8.8
+- Survivor Damage Module: raise the prop_minigun_l4d1 limit from 403 to 437.
+- Speedhack: with lilac_telemetry 2, log the commands of the seconds before each flagged one, and the command balance, in lilac_speedhack_shadow.log.
+
 1.8.7
 - Survivor Damage Module: raise the melee limit from 588 to 630. Servers where a melee hit deals 300 to the Tank flagged and banned players for two normal swings.
 

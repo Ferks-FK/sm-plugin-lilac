@@ -94,6 +94,7 @@ public APLRes AskPluginLoad2(Handle hMyself, bool bLate, char[] sError, int err_
         BuildPath(Path_SM, angle_metric_log_file, sizeof(angle_metric_log_file), "logs/lilac_angle_metric.log");
         BuildPath(Path_SM, speedhack_shadow_log_file, sizeof(speedhack_shadow_log_file), "logs/lilac_speedhack_shadow.log");
         BuildPath(Path_SM, damage_clock_log_file, sizeof(damage_clock_log_file), "logs/lilac_damage_clock.log");
+        BuildPath(Path_SM, aimbot_shot_log_file, sizeof(aimbot_shot_log_file), "logs/lilac_aimbot_shot.log");
 
         return APLRes_Success;
     }
@@ -111,6 +112,7 @@ public void OnPluginStart()
     HookEvent("player_changename", event_namechange, EventHookMode_Post);
 
     if (g_bGame == Engine_Left4Dead2) {
+        HookEvent("weapon_fire", event_weapon_fire, EventHookMode_Post);
         HookEvent("player_hurt", event_player_hurt, EventHookMode_Post);
         HookEvent("player_hurt", event_player_hurt_survivor_dmg, EventHookMode_Post);
     }
@@ -205,6 +207,14 @@ public void OnClientPutInServer(int client)
 	CreateTimer(30.0, timer_welcome, GetClientUserId(client));
 }
 
+public void OnClientDisconnect(int client)
+{
+	if (is_player_valid(client) && !IsFakeClient(client)) {
+		lilac_speedhack_log_session(client);
+		lilac_aimbot_log_session(client);
+	}
+}
+
 public Action event_teleported(Event event, const char[] name, bool dontBroadcast)
 {
 	int client = GetClientOfUserId(GetEventInt(event, "userid", -1));
@@ -288,7 +298,7 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
 
         /* Command numbers, for the speedhack check. */
         if (icvar[CVAR_SPEEDHACK])
-            lilac_speedhack_cmd(client, cmdnum);
+            lilac_speedhack_cmd(client, cmdnum, tickcount);
 
         /* Patch Angle-Cheats. */
         if (icvar[CVAR_PATCH_ANGLES])
