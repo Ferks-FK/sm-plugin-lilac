@@ -29,6 +29,17 @@
 #define SHADOW_NOTE_COOLDOWN         30.0    // Seconds between "not banned" lines per player.
 #define SHADOW_CONTRAST_KEEP         3       // Recent suspicious seconds the decision looks at.
 
+// Created time, log only: seconds of commands the client made beyond real time.
+#define CREATED_DRAIN                0.25    // Seconds forgiven per second, so a slow drift never adds up.
+#define CREATED_STALL_FADE           0.1     // How fast an unpaid stall is forgotten, per second.
+#define CREATED_WARMUP               15      // First checks that never count: a stall may have started before them.
+#define CREATED_NOTE_SECS            2.0     // Log from this many seconds on.
+#define CREATED_LIMIT_SECS           5.0     // Marked as over the limit in the log.
+#define CREATED_JUMP_SECS            10.0    // Numbers this far beyond the commands run are a counter jump.
+#define CREATED_SESSION_MIN          60.0    // No session line for less than this.
+
+#define HISTORY_SECS                 20      // The flagged second and the 19 before it.
+
 // ===== Per-client state =====
 static int speedhack_detection[MAXPLAYERS + 1];
 static float player_avg_choke[MAXPLAYERS + 1];
@@ -71,6 +82,32 @@ static float player_pos_prev[MAXPLAYERS + 1][3];
 static float player_pos_time[MAXPLAYERS + 1];
 static float player_moved[MAXPLAYERS + 1];
 
+static int   player_cmd_run[MAXPLAYERS + 1];
+static int   player_cmd_run_prev[MAXPLAYERS + 1];
+
+// Created time, see lilac_speedhack_created().
+static int   created_num[MAXPLAYERS + 1];       // Highest number since the last check.
+static int   created_num_prev[MAXPLAYERS + 1];  // Highest number before it.
+static float created_secs[MAXPLAYERS + 1];      // Negative = behind, after a stall.
+static float created_noted[MAXPLAYERS + 1];
+
+// The whole map, for the session line.
+static float session_time[MAXPLAYERS + 1];
+static float session_made[MAXPLAYERS + 1];      // Seconds of commands made.
+static float session_peak[MAXPLAYERS + 1];
+static float session_stall[MAXPLAYERS + 1];
+static int   session_over[MAXPLAYERS + 1][4];   // Checks at 1, 2, 3 and 5 seconds or more.
+static int   session_jumps[MAXPLAYERS + 1];
+static int   session_server_cmds[MAXPLAYERS + 1];
+static int   session_flags[MAXPLAYERS + 1];
+static float session_net[MAXPLAYERS + 1][3];    // Worst ping, loss and choke.
+
+// Last seconds of each player, written when a second is flagged.
+static int   history_run[MAXPLAYERS + 1][HISTORY_SECS];
+static int   history_num[MAXPLAYERS + 1][HISTORY_SECS];
+static float history_dt[MAXPLAYERS + 1][HISTORY_SECS];
+static int   history_count[MAXPLAYERS + 1];
+
 void lilac_speedhack_reset_client(int client)
 {
     speedhack_detection[client] = 0;
@@ -85,6 +122,27 @@ void lilac_speedhack_reset_client(int client)
     player_ignored_note[client] = 0.0;
     player_pos_time[client] = 0.0;
     player_moved[client] = 0.0;
+
+    player_cmd_run[client] = 0;
+    player_cmd_run_prev[client] = 0;
+    created_num[client] = 0;
+    created_num_prev[client] = 0;
+    created_secs[client] = 0.0;
+    created_noted[client] = 0.0;
+    history_count[client] = 0;
+
+    session_time[client] = 0.0;
+    session_made[client] = 0.0;
+    session_peak[client] = 0.0;
+    session_stall[client] = 0.0;
+    session_jumps[client] = 0;
+    session_server_cmds[client] = 0;
+    session_flags[client] = 0;
+
+    for (int i = 0; i < 4; i++)
+        session_over[client][i] = 0;
+    for (int i = 0; i < 3; i++)
+        session_net[client][i] = 0.0;
 
     shadow_normal[client] = 0.0;
     shadow_seed_sum[client] = 0.0;
@@ -161,17 +219,17 @@ static void lilac_speedhack_shadow_decide(int client, int count, float normal, f
 
     char sMessage[256];
     FormatEx(sMessage, sizeof(sMessage),
-        "%s | Detection: %d | CmdsPerSec: %d | Normal: %.0f | Contrast: %.1f | MedianContrast: %.1f | AvgChoke: %.2f | Observed: %ds | OthersFlagged: %d",
+        "%s | Detection: %d | CmdsPerSec: %d | CmdnumRate: %d | Normal: %.0f | Contrast: %.1f | MedianContrast: %.1f | AvgChoke: %.2f | TickbaseRunaway: %d | Observed: %ds | OthersFlagged: %d",
         would_ban ? "WOULD BAN (today: no ban, choke gate)" : "not banned, looks normal for this player",
-        speedhack_detection[client], count, normal, contrast, median,
-        player_avg_choke[client], shadow_observed[client], others);
+        speedhack_detection[client], count, player_cmdnum_rate[client], normal, contrast, median,
+        player_avg_choke[client], lilac_tickbase_runaway(client), shadow_observed[client], others);
 
     lilac_log_speedhack_shadow(client, sMessage);
 }
 
 /* Learns each player's normal command rate, then judges the seconds over the
- * limit against it. Only players with real choke are judged, as they are the
- * ones the choke gate keeps from being banned. Logs only. */
+ * limit against it. This is diagnostic only: include low-choke players too,
+ * so we can compare legitimate burst cases with confirmed speedhacks. */
 static void lilac_speedhack_shadow(int client, int count, bool flagged)
 {
     if (flagged)
@@ -188,7 +246,7 @@ static void lilac_speedhack_shadow(int client, int count, bool flagged)
 
     float normal = shadow_normal[client];
 
-    if (flagged && normal > 0.0 && player_avg_choke[client] >= 0.10) {
+    if (flagged && normal > 0.0) {
         float contrast = float(count) / normal;
 
         shadow_contrast[client][shadow_contrast_count[client] % SHADOW_CONTRAST_KEEP] = contrast;
@@ -216,8 +274,17 @@ static void lilac_speedhack_sample_moved(int client)
 }
 
 /* Called for every command the player runs. */
-void lilac_speedhack_cmd(int client, int cmdnum)
+void lilac_speedhack_cmd(int client, int cmdnum, int tickcount)
 {
+    player_cmd_run[client]++;
+
+    /* The server makes its own commands while a player loads or stalls. They
+     * carry no tick, and may be numbered from zero. */
+    if (tickcount <= 0)
+        session_server_cmds[client]++;
+    else if (cmdnum > created_num[client])
+        created_num[client] = cmdnum;
+
     if (cmdnum == player_cmdnum_last[client])
         player_cmdnum_repeats[client]++;
 
@@ -236,11 +303,166 @@ static void lilac_speedhack_sample_cmdnum(int client)
     else
         player_cmdnum_rate[client] = -1;
 
+    if (player_cmdnum_time[client] > 0.0) {
+        lilac_speedhack_created(client, dt, player_cmd_run[client] - player_cmd_run_prev[client]);
+    }
+
+    player_cmd_run_prev[client] = player_cmd_run[client];
+
     player_cmdnum_dups[client] = player_cmdnum_repeats[client];
     player_cmdnum_repeats[client] = 0;
 
     player_cmdnum_prev[client] = player_cmdnum_last[client];
     player_cmdnum_time[client] = now;
+}
+
+/* The client numbers one command per tick of real time. The network can delay,
+ * lose or bunch commands, but never make new ones: a stall is paid back by the
+ * burst after it, and only a speedhack ends up ahead. Log only. */
+static void lilac_speedhack_created(int client, float dt, int run)
+{
+    int num = created_num[client];
+    int prev = created_num_prev[client];
+    created_num[client] = 0;
+
+    /* First check or a long gap: start over. */
+    if (prev <= 0 || dt > 10.0 || GetClientTime(client) < 10.0) {
+        created_num_prev[client] = num;
+        created_secs[client] = 0.0;
+        created_noted[client] = 0.0;
+        history_count[client] = 0;
+        return;
+    }
+
+    /* Nothing new, or only late commands. */
+    if (num < prev)
+        num = prev;
+
+    int gained = num - prev;
+    created_num_prev[client] = num;
+
+    int slot = history_count[client]++ % HISTORY_SECS;
+    history_run[client][slot] = run;
+    history_num[client][slot] = gained;
+    history_dt[client][slot] = dt;
+
+    /* Read every time: the first map after a restart starts with a wrong one. */
+    float interval = GetTickInterval();
+
+    /* A counter jump runs nothing extra, so only commands that also ran count. */
+    if (float(gained - run) * interval > CREATED_JUMP_SECS)
+        session_jumps[client]++;
+
+    float made = float((gained < run) ? gained : run) * interval;
+    float secs = created_secs[client] + made - dt;
+
+    if (secs > 0.0 && history_count[client] <= CREATED_WARMUP)
+        secs = 0.0;
+
+    if (secs > 0.0) {
+        secs -= CREATED_DRAIN * dt;
+        if (secs < 0.0)
+            secs = 0.0;
+    } else if (gained > 0) {
+        /* Not during the stall itself, or a long one would not be paid back. */
+        secs += CREATED_STALL_FADE * dt;
+        if (secs > 0.0)
+            secs = 0.0;
+    }
+
+    created_secs[client] = secs;
+    lilac_speedhack_session_add(client, dt, made, secs);
+
+    if (secs < 1.0)
+        created_noted[client] = 0.0;
+
+    /* Log again only when it keeps growing. */
+    if (secs < CREATED_NOTE_SECS || secs < created_noted[client] + 1.0)
+        return;
+
+    created_noted[client] = secs;
+    lilac_speedhack_log_history(client, "created");
+}
+
+static void lilac_speedhack_session_add(int client, float dt, float made, float secs)
+{
+    static const float steps[4] = {1.0, 2.0, 3.0, CREATED_LIMIT_SECS};
+    float net[3];
+
+    session_time[client] += dt;
+    session_made[client] += made;
+
+    if (secs > session_peak[client])
+        session_peak[client] = secs;
+    if (secs < session_stall[client])
+        session_stall[client] = secs;
+
+    for (int i = 0; i < 4; i++) {
+        if (secs >= steps[i])
+            session_over[client][i]++;
+    }
+
+    net[0] = GetClientAvgLatency(client, NetFlow_Both) * 1000.0;
+    net[1] = GetClientAvgLoss(client, NetFlow_Incoming) * 100.0;
+    net[2] = GetClientAvgChoke(client, NetFlow_Incoming) * 100.0;
+
+    for (int i = 0; i < 3; i++) {
+        if (net[i] > session_net[client][i])
+            session_net[client][i] = net[i];
+    }
+}
+
+/* One line per player and map, normal players included: without them there is
+ * nothing to compare a suspect with. Log only. */
+void lilac_speedhack_log_session(int client)
+{
+    if (session_time[client] < CREATED_SESSION_MIN)
+        return;
+
+    char sMessage[512];
+
+    FormatEx(sMessage, sizeof(sMessage),
+        "session: %.0fs | Peak: %.2f | WorstStall: %.1f | Speed: %.1f%% | Over1/2/3/5s: %d/%d/%d/%d | OldRuleFlags: %d | Jumps: %d | ServerCmds: %d | MaxPing: %.0f | MaxLoss: %.1f | MaxChoke: %.1f | Tickrate: %.1f",
+        session_time[client], session_peak[client], session_stall[client],
+        session_made[client] / session_time[client] * 100.0,
+        session_over[client][0], session_over[client][1],
+        session_over[client][2], session_over[client][3],
+        session_flags[client], session_jumps[client], session_server_cmds[client],
+        session_net[client][0], session_net[client][1], session_net[client][2],
+        1.0 / GetTickInterval());
+
+    lilac_log_speedhack_shadow(client, sMessage);
+    session_time[client] = 0.0;
+}
+
+/* What the player sent in the last seconds, oldest first. A stall shows low
+ * counts before the burst, a speedhack does not. Log only. */
+static void lilac_speedhack_log_history(int client, const char[] title)
+{
+    int total = history_count[client];
+    int n = (total < HISTORY_SECS) ? total : HISTORY_SECS;
+    char sRun[160], sNum[160], map[64];
+    float span = 0.0;
+
+    for (int i = total - n; i < total; i++) {
+        int slot = i % HISTORY_SECS;
+
+        Format(sRun, sizeof(sRun), "%s%s%d", sRun, (i > total - n) ? "," : "", history_run[client][slot]);
+        Format(sNum, sizeof(sNum), "%s%s%d", sNum, (i > total - n) ? "," : "", history_num[client][slot]);
+        span += history_dt[client][slot];
+    }
+
+    char sNet[192], sMessage[1024];
+    lilac_network_format(client, sNet, sizeof(sNet));
+    GetCurrentMap(map, sizeof(map));
+
+    FormatEx(sMessage, sizeof(sMessage),
+        "%s: %.1fs more than real time%s | Detection: %d | Run: %s | Cmdnum: %s | Span: %.1fs | LastNumber: %d | AvgChoke: %.2f | Moved: %.0f | Alive: %d | Map: %s | DemoTick: %d | %s",
+        title, created_secs[client], (created_secs[client] >= CREATED_LIMIT_SECS) ? " OVER LIMIT" : "",
+        speedhack_detection[client], sRun, sNum, span, created_num_prev[client],
+        player_avg_choke[client], player_moved[client], IsPlayerAlive(client), map, lilac_demo_tick(), sNet);
+
+    lilac_log_speedhack_shadow(client, sMessage);
 }
 
 void lilac_speedhack_update_choke(int client)
@@ -402,6 +624,9 @@ static void lilac_detected_speedhack(int client, int cmdcount, int baseline)
     CreateTimer(600.0, timer_decrement_speedhack, GetClientUserId(client), TIMER_FLAG_NO_MAPCHANGE);
 
     ++speedhack_detection[client];
+
+    session_flags[client]++;
+    lilac_speedhack_log_history(client, "history");
 
     char sNet[192];
     lilac_network_format(client, sNet, sizeof(sNet));

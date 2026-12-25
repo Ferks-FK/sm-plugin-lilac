@@ -146,7 +146,7 @@ void lilac_log_setup_client(int client)
 }
 
 /* Tick of the running SourceTV demo, or -1 when there is none. */
-static int lilac_demo_tick()
+int lilac_demo_tick()
 {
 	if (!NATIVE_EXISTS("SourceTV_IsActive")
 		|| !NATIVE_EXISTS("SourceTV_IsRecording")
@@ -341,31 +341,32 @@ void lilac_log_speedhack_shadow_setup()
     WriteFileLine(file, "Created: %s", date);
     WriteFileLine(file, "");
     WriteFileLine(file, "This log is for calibration. Nothing here is a detection or a ban.");
-    WriteFileLine(file, "It only covers players with real choke of 10 percent or more, which the speedhack never bans today.");
-    WriteFileLine(file, "Each player is compared with his own normal command rate, learned in his first 30 seconds.");
+    WriteFileLine(file, "It covers all flagged players after 30 seconds of learning, including players with low choke.");
+    WriteFileLine(file, "Each player is compared with his own normal command rate; entries include command-number rate and tickbase-runaway state.");
     WriteFileLine(file, "WOULD BAN: the per-player rule would have banned this player.");
     WriteFileLine(file, "not banned: the player went over the limit, but it looks normal for him.");
-    WriteFileLine(file, "Fields: Detection | CmdsPerSec | Normal | Contrast | MedianContrast | AvgChoke | Observed | OthersFlagged");
+    WriteFileLine(file, "Fields: Detection | CmdsPerSec | CmdnumRate | Normal | Contrast | MedianContrast | AvgChoke | TickbaseRunaway | Observed | OthersFlagged");
     WriteFileLine(file, "OthersFlagged: other players over the limit in the last 3 seconds. Several at once points to a server event, not cheating.");
+    WriteFileLine(file, "created: seconds of commands the client made beyond real time. A bad connection cannot do that. OVER LIMIT: 5 seconds or more.");
+    WriteFileLine(file, "history: the same line, written when the current rule flags a player. Run and Cmdnum: the last 20 seconds, oldest first.");
+    WriteFileLine(file, "session: one line per player and map, normal players included. Peak: most seconds created. Speed: 100 is normal.");
     WriteFileLine(file, "");
 
     CloseHandle(file);
 }
 
-void lilac_log_speedhack_shadow(int client, const char[] message)
+/* Writes one line about a client to a telemetry file. */
+static void lilac_log_client_line(const char[] path, int client, const char[] label, const char[] message)
 {
-    if (!icvar[CVAR_LOG] || !(icvar[CVAR_TELEMETRY] & TELEMETRY_SPEEDHACK))
-        return;
-
-    Handle file = OpenFile(speedhack_shadow_log_file, "a");
+    Handle file = OpenFile(path, "a");
 
     if (file == null) {
-        PrintToServer("[Lilac] Cannot open speedhack shadow log file.");
+        PrintToServer("[Lilac] Cannot open %s.", path);
         return;
     }
 
     lilac_log_setup_client(client);
-    Format(line_buffer, sizeof(line_buffer), "%s speedhack shadow: %s", line_buffer, message);
+    Format(line_buffer, sizeof(line_buffer), "%s %s%s", line_buffer, label, message);
 
     for (int i = 0; line_buffer[i]; i++) {
         if (line_buffer[i] == '\n' || line_buffer[i] == 0x0d)
@@ -376,6 +377,48 @@ void lilac_log_speedhack_shadow(int client, const char[] message)
 
     WriteFileLine(file, "%s", line_buffer);
     CloseHandle(file);
+}
+
+void lilac_log_speedhack_shadow(int client, const char[] message)
+{
+    if (icvar[CVAR_LOG] && (icvar[CVAR_TELEMETRY] & TELEMETRY_SPEEDHACK))
+        lilac_log_client_line(speedhack_shadow_log_file, client, "speedhack shadow: ", message);
+}
+
+void lilac_log_aimbot_shot_setup()
+{
+    if (g_bGame != Engine_Left4Dead2 || FileExists(aimbot_shot_log_file, false, NULL_STRING))
+        return;
+
+    Handle file = OpenFile(aimbot_shot_log_file, "a");
+
+    if (file == null) {
+        PrintToServer("[Lilac] Cannot open aimbot shot log file.");
+        return;
+    }
+
+    char date[512];
+    FormatTime(date, sizeof(date), dateformat, GetTime());
+
+    WriteFileLine(file, "=========[Notice]=========");
+    WriteFileLine(file, "Aimbot Shot Log - Little Anti-Cheat %s", PLUGIN_VERSION);
+    WriteFileLine(file, "Created: %s", date);
+    WriteFileLine(file, "");
+    WriteFileLine(file, "This log is for calibration. Nothing here is a detection or a ban.");
+    WriteFileLine(file, "The aimbot module picks the shot of a kill by time (Current). This log also checks the shot that really killed (Exact).");
+    WriteFileLine(file, "kill: one line when either check flags the kill. DISAGREE means only one of them did.");
+    WriteFileLine(file, "ShotOffset: commands between the two shots. Above 0, Current looked at a moment after the kill.");
+    WriteFileLine(file, "session: one line per player and map, with all the kills counted. Tank kills are not checked.");
+    WriteFileLine(file, "Skipped: kills without a bullet (fire, explosion, melee) and survivor deaths. ShotNotFound should stay near 0.");
+    WriteFileLine(file, "");
+
+    CloseHandle(file);
+}
+
+void lilac_log_aimbot_shot(int client, const char[] message)
+{
+    if (icvar[CVAR_LOG] && (icvar[CVAR_TELEMETRY] & TELEMETRY_AIMBOT))
+        lilac_log_client_line(aimbot_shot_log_file, client, "", message);
 }
 
 void lilac_log_damage_clock_setup()
@@ -411,28 +454,8 @@ void lilac_log_damage_clock_setup()
 
 void lilac_log_damage_clock(int client, const char[] message)
 {
-    if (!icvar[CVAR_LOG] || !(icvar[CVAR_TELEMETRY] & TELEMETRY_DAMAGE))
-        return;
-
-    Handle file = OpenFile(damage_clock_log_file, "a");
-
-    if (file == null) {
-        PrintToServer("[Lilac] Cannot open damage clock log file.");
-        return;
-    }
-
-    lilac_log_setup_client(client);
-    Format(line_buffer, sizeof(line_buffer), "%s damage clock: %s", line_buffer, message);
-
-    for (int i = 0; line_buffer[i]; i++) {
-        if (line_buffer[i] == '\n' || line_buffer[i] == 0x0d)
-            line_buffer[i] = '*';
-        else if (line_buffer[i] < 32)
-            line_buffer[i] = '#';
-    }
-
-    WriteFileLine(file, "%s", line_buffer);
-    CloseHandle(file);
+    if (icvar[CVAR_LOG] && (icvar[CVAR_TELEMETRY] & TELEMETRY_DAMAGE))
+        lilac_log_client_line(damage_clock_log_file, client, "damage clock: ", message);
 }
 
 void lilac_log_angle_metric(int client, float eu_delta, float tr_delta,
@@ -496,8 +519,10 @@ That is all, have a wonderful day~\n\n\n", PLUGIN_VERSION);
  * lilac_telemetry changes. */
 void lilac_log_telemetry_setup()
 {
-    if (icvar[CVAR_TELEMETRY] & TELEMETRY_AIMBOT)
+    if (icvar[CVAR_TELEMETRY] & TELEMETRY_AIMBOT) {
         lilac_log_smooth_telemetry_setup();
+        lilac_log_aimbot_shot_setup();
+    }
 
     if (icvar[CVAR_TELEMETRY] & TELEMETRY_SPEEDHACK)
         lilac_log_speedhack_shadow_setup();

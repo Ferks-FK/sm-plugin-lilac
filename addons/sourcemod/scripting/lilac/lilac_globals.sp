@@ -146,7 +146,12 @@
 #define L4D2_ZC_WITCH    7
 #define L4D2_ZC_TANK     8
 
+char inf_dmg_class_name[9][] = {
+	"None", "Smoker", "Boomer", "Hunter", "Spitter", "Jockey", "Charger", "Witch", "Tank"
+};
+
 #define AIMBOT_BAN_MIN           5
+#define AIMBOT_BULLET_DMG        ((1 << 1) | (1 << 29)) /* DMG_BULLET, DMG_BUCKSHOT. */
 #define AIMBOT_MAX_TOTAL_DELTA   (180.0 * 2.5)
 #define AIMBOT_FLAG_REPEAT       (1 << 0)
 #define AIMBOT_FLAG_AUTOSHOOT    (1 << 1)
@@ -213,7 +218,7 @@
 #define PLUGIN_NAME      "[Lilac] Little Anti-Cheat"
 #define PLUGIN_AUTHOR    "J_Tanzanite, Ferks-FK"
 #define PLUGIN_DESC      "An opensource Anti-Cheat"
-#define PLUGIN_VERSION   "1.8.7"
+#define PLUGIN_VERSION   "1.8.10"
 #define PLUGIN_URL       "https://github.com/Ferks-FK/sm-plugin-lilac"
 
 /* Set to 0 to remove all shadow-metric code from the build. */
@@ -293,6 +298,7 @@ char smooth_telemetry_log_file[PLATFORM_MAX_PATH];
 char angle_metric_log_file[PLATFORM_MAX_PATH];
 char speedhack_shadow_log_file[PLATFORM_MAX_PATH];
 char damage_clock_log_file[PLATFORM_MAX_PATH];
+char aimbot_shot_log_file[PLATFORM_MAX_PATH];
 float max_angles[3] = {89.01, 0.0, 50.01};
 Handle forwardhandle = INVALID_HANDLE;
 Handle forwardhandleban = INVALID_HANDLE;

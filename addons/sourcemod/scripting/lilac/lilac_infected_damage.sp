@@ -62,10 +62,6 @@ static const bool inf_dmg_cvar_interval[] = {
 	false
 };
 
-static const char inf_dmg_class_name[9][] = {
-	"None", "Smoker", "Boomer", "Hunter", "Spitter", "Jockey", "Charger", "Witch", "Tank"
-};
-
 static ConVar inf_dmg_cvar_handle[13];
 static bool   inf_dmg_cvars_found = false;
 static float  inf_dmg_last_factor[9];
