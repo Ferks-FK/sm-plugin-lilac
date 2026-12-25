@@ -136,7 +136,7 @@ static void lilac_detected_bhop(int client, bool force_log, bool banning)
 	lilac_forward_client_cheat(client, CHEAT_BHOP);
 
 	/* Detection expires in 10 minutes. */
-	CreateTimer(600.0, timer_decrement_bhop, GetClientUserId(client));
+	CreateTimer(600.0, timer_decrement_bhop, GetClientUserId(client), TIMER_FLAG_NO_MAPCHANGE);
 
 	bool reached_total = detections[client] >= bhop_settings[BHOP_INDEX_TOTAL];
 

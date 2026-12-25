@@ -125,13 +125,26 @@ void lilac_reset_client(int client)
     }
 }
 
+/* Steam may not have confirmed the ID yet, it is marked then. The mark is
+ * short to fit the steamid column of the database (32). */
+void lilac_get_steamid(int client, char[] buffer, int maxlen)
+{
+	if (GetClientAuthId(client, AuthId_Steam2, buffer, maxlen, true))
+		return;
+
+	if (!GetClientAuthId(client, AuthId_Steam2, buffer, maxlen, false))
+		strcopy(buffer, maxlen, "unknown");
+	else
+		StrCat(buffer, maxlen, " (pending)");
+}
+
 void lilac_log_setup_client(int client)
 {
 	char date[512], steamid[64], ip[64];
 
 	FormatTime(date, sizeof(date), dateformat, GetTime());
 
-	GetClientAuthId(client, AuthId_Steam2, steamid, sizeof(steamid), true);
+	lilac_get_steamid(client, steamid, sizeof(steamid));
 	GetClientIP(client, ip, sizeof(ip), true);
 
 	char matchid[64], matchid_part[80];
@@ -288,7 +301,7 @@ void lilac_log_smooth_telemetry(int client, int sm_n, float sm_cv, float sm_avg_
 
     char date[512], steamid[64], ip[64];
     FormatTime(date, sizeof(date), dateformat, GetTime());
-    GetClientAuthId(client, AuthId_Steam2, steamid, sizeof(steamid), true);
+    lilac_get_steamid(client, steamid, sizeof(steamid));
     GetClientIP(client, ip, sizeof(ip), true);
 
     char telemetry_buffer[768];
@@ -474,7 +487,7 @@ void lilac_log_angle_metric(int client, float eu_delta, float tr_delta,
 
     char date[512], steamid[64], buf[768];
     FormatTime(date, sizeof(date), dateformat, GetTime());
-    GetClientAuthId(client, AuthId_Steam2, steamid, sizeof(steamid), true);
+    lilac_get_steamid(client, steamid, sizeof(steamid));
 
     FormatEx(buf, sizeof(buf),
         "%s {Name: \"%N\" | SteamID: %s} AngleMetric | Ticks: %d | Pitch: %.1f | \

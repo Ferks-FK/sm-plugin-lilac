@@ -119,6 +119,8 @@ static void lilac_detected_macro(int client, int type)
 	default: { return; } /* Invalid type. */
 	}
 
+	macro_detected[client][type]++;
+
 	char sDetails[512];
 	Format(sDetails, sizeof(sDetails), "Macro %s (Detection: %d | Max presses: %d)", string, macro_detected[client][type], macro_max);
 
@@ -126,7 +128,7 @@ static void lilac_detected_macro(int client, int type)
 	lilac_forward_client_cheat(client, CHEAT_MACRO);
 
 	/* Ignore the first detection. */
-	if (++macro_detected[client][type] < 2)
+	if (macro_detected[client][type] < 2)
 		return;
 
 	/* Log (2 == detect, but no logging). */

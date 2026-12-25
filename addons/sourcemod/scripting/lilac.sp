@@ -350,7 +350,7 @@ public void OnGameFrame()
         {
             tick_rate = g_iServerTickrate;
             lilac_apply_tick_settings();
-            lilac_bhop_set_preset();
+            lilac_bhop_refresh();
         }
     }
 

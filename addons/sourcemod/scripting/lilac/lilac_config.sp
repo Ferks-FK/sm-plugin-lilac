@@ -164,10 +164,17 @@ void lilac_config_setup()
 
     for (int i = 0; i < CVAR_MAX; i++) {
         if (i != CVAR_LOG_DATE)
-            icvar[i] = hcvar[i].IntValue;
+            icvar[i] = clamp_cvar(i, hcvar[i].IntValue);
 
         hcvar[i].AddChangeHook(cvar_change);
     }
+
+    /* After a plugin reload the ConVars already have their values and the
+     * change hook doesn't run. */
+    char date_format[512];
+    hcvar[CVAR_LOG_DATE].GetString(date_format, sizeof(date_format));
+    lilac_setup_date_format(date_format);
+    lilac_bhop_set_preset();
 
     if ((tcvar = FindConVar("sv_maxupdaterate")) != null) {
         tcvar.AddChangeHook(cvar_change);
@@ -229,12 +236,31 @@ public void OnConfigsExecuted()
 	if (run_status_ban)
 		lilac_ban_status(0);
 
-	/* We need to call this here, in case of a plugin reload. */
-	lilac_bhop_set_preset();
+	lilac_bhop_refresh();
 
 	run_status_ban = false;
 
 	Database_OnConfigExecuted();
+}
+
+/* What lilac_bhop_set was given. Kept as typed, the usable value depends on
+ * the tickrate, which is only right after the first frame. */
+static float bhop_custom[BHOP_MAX];
+static bool bhop_custom_set[BHOP_MAX];
+
+static int bhop_custom_value(int index)
+{
+	float fl = bhop_custom[index];
+	int value = RoundToNearest(fl);
+
+	if (index == BHOP_INDEX_AIR)
+		value = RoundToCeil(tick_rate * ((fl > 1.0) ? 1.0 : fl));
+
+	/* Total can't be lower than the min, the others can be 0 (off). */
+	if (value < bhop_settings_min[index] && (value != 0 || index == BHOP_INDEX_TOTAL))
+		value = bhop_settings_min[index];
+
+	return value;
 }
 
 public Action lilac_bhop_set(int args)
@@ -314,27 +340,13 @@ public Action lilac_bhop_set(int args)
 		return Plugin_Handled;
 	}
 
-	if (index == BHOP_INDEX_AIR) {
-		if (fl > 1.0)
-			fl = 1.0;
-		value = RoundToCeil(tick_rate * fl);
-	}
-	else {
-		value = RoundToNearest(fl);
-	}
+	bhop_custom[index] = fl;
+	bhop_custom_set[index] = true;
+	value = bhop_custom_value(index);
 
-	if (value < bhop_settings_min[index]) {
-		/* Total setting CANNOT be set to be
-		 * lower than the min, no matter what! */
-		if (index == BHOP_INDEX_TOTAL) {
-			value = bhop_settings_min[index];
-		}
-		else if (value != 0) {
-			PrintToServer("Warning: Minimum value is %d, use '0' to disable feature.",
-				bhop_settings_min[index]);
-			value = bhop_settings_min[index];
-		}
-	}
+	if (index != BHOP_INDEX_TOTAL && index != BHOP_INDEX_AIR && value > RoundToNearest(fl))
+		PrintToServer("Warning: Minimum value is %d, use '0' to disable feature.",
+			bhop_settings_min[index]);
 
 	if (index == BHOP_INDEX_AIR)
 		PrintToServer("[Lilac] Changed Bhop setting \"%s\" to %d ticks.",
@@ -692,34 +704,27 @@ public void cvar_change(ConVar convar, const char[] oldValue, const char[] newVa
         icvar[CVAR_CHAT] = StringToInt(newValue);
     }
     else if (convar == hcvar[CVAR_CONVAR]) {
-        icvar[CVAR_CONVAR] = StringToInt(newValue);
-
-        if (icvar[CVAR_CONVAR] > 2)
-            icvar[CVAR_CONVAR] = 2;
+        icvar[CVAR_CONVAR] = clamp_cvar(CVAR_CONVAR, StringToInt(newValue));
     }
     else if (convar == hcvar[CVAR_NOLERP]) {
         icvar[CVAR_NOLERP] = StringToInt(newValue);
     }
     else if (convar == hcvar[CVAR_BHOP]) {
         icvar[CVAR_BHOP] = StringToInt(newValue);
+
+        for (int i = 0; i < BHOP_MAX; i++)
+            bhop_custom_set[i] = false;
+
         lilac_bhop_set_preset();
     }
     else if (convar == hcvar[CVAR_AIMBOT]) {
-        icvar[CVAR_AIMBOT] = StringToInt(newValue);
-        
-        if (icvar[CVAR_AIMBOT] > 2 &&
-            icvar[CVAR_AIMBOT] < AIMBOT_BAN_MIN)
-            icvar[CVAR_AIMBOT] = AIMBOT_BAN_MIN;
+        icvar[CVAR_AIMBOT] = clamp_cvar(CVAR_AIMBOT, StringToInt(newValue));
     }
     else if (convar == hcvar[CVAR_AIMBOT_AUTOSHOOT]) {
         icvar[CVAR_AIMBOT_AUTOSHOOT] = StringToInt(newValue);
     }
     else if (convar == hcvar[CVAR_AIMLOCK]) {
-        icvar[CVAR_AIMLOCK] = StringToInt(newValue);
-        
-        if (icvar[CVAR_AIMLOCK] > 2
-            && icvar[CVAR_AIMLOCK] < AIMLOCK_BAN_MIN)
-            icvar[CVAR_AIMLOCK] = AIMLOCK_BAN_MIN;
+        icvar[CVAR_AIMLOCK] = clamp_cvar(CVAR_AIMLOCK, StringToInt(newValue));
     }
     else if (convar == hcvar[CVAR_AIMLOCK_LIGHT]) {
         icvar[CVAR_AIMLOCK_LIGHT] = StringToInt(newValue);
@@ -737,10 +742,7 @@ public void cvar_change(ConVar convar, const char[] oldValue, const char[] newVa
         icvar[CVAR_MAX_PING] = StringToInt(newValue);
     }
     else if (convar == hcvar[CVAR_MAX_PING_SPEC]) {
-        icvar[CVAR_MAX_PING_SPEC] = StringToInt(newValue);
-        
-        if (icvar[CVAR_MAX_PING_SPEC] < 30)
-            icvar[CVAR_MAX_PING_SPEC] = 0;
+        icvar[CVAR_MAX_PING_SPEC] = clamp_cvar(CVAR_MAX_PING_SPEC, StringToInt(newValue));
     }
     else if (convar == hcvar[CVAR_MAX_LERP]) {
         icvar[CVAR_MAX_LERP] = StringToInt(newValue);
@@ -835,6 +837,19 @@ public void cvar_change(ConVar convar, const char[] oldValue, const char[] newVa
     }
 }
 
+/* The value a module really uses, on load and on change. */
+static int clamp_cvar(int cvar, int value)
+{
+	switch (cvar) {
+	case CVAR_CONVAR: { return (value > 2) ? 2 : value; }
+	case CVAR_AIMBOT: { return (value > 2 && value < AIMBOT_BAN_MIN) ? AIMBOT_BAN_MIN : value; }
+	case CVAR_AIMLOCK: { return (value > 2 && value < AIMLOCK_BAN_MIN) ? AIMLOCK_BAN_MIN : value; }
+	case CVAR_MAX_PING_SPEC: { return (value < 30) ? 0 : value; }
+	}
+
+	return value;
+}
+
 static int bclamp(int n, int idx)
 {
 	return ((n < bhop_settings_min[idx]) ? bhop_settings_min[idx] : n);
@@ -882,6 +897,22 @@ void lilac_bhop_set_preset()
 		bhop_settings[BHOP_INDEX_AIR] = RoundToCeil(tick_rate * 0.3);
 		bhop_settings[BHOP_INDEX_TOTAL] = bclamp(1, BHOP_INDEX_TOTAL);
 	}
+	}
+
+	print_current_bhop_settings();
+}
+
+/* Applies the preset again and, in custom mode, what lilac_bhop_set changed. */
+void lilac_bhop_refresh()
+{
+	lilac_bhop_set_preset();
+
+	if (intabs(icvar[CVAR_BHOP]) != BHOP_MODE_CUSTOM)
+		return;
+
+	for (int i = 0; i < BHOP_MAX; i++) {
+		if (bhop_custom_set[i])
+			bhop_settings[i] = bhop_custom_value(i);
 	}
 
 	print_current_bhop_settings();
