@@ -193,7 +193,6 @@ char inf_dmg_class_name[9][] = {
 
 #define DATABASE_BAN 0
 #define DATABASE_KICK -1
-#define DATABASE_LOG_ONLY -2
 
 #define TICKBASE_CLAMP_SECS   2
 #define TICKBASE_LOG_SECS    25
@@ -273,7 +272,32 @@ Convar hcvar[CVAR_MAX]; /* ConVar = built in SourceMod  |  Convar = kidfearless'
 int icvar[CVAR_MAX];
 int sv_cheats = 0;
 int time_sv_cheats = 0;
-int force_disable_bhop = 0;
+
+/* What changes from one cheat to another. The name is in GetCheatName(). */
+enum struct CheatInfo {
+	char command[20]; /* For lilac_set_ban_length. */
+	char alias[12];
+	char phrase[20];  /* Ban reason translation. Empty: the name is used. */
+	int cvar;         /* ConVar of the module, negative is log only. */
+}
+
+/* Indexed by CHEAT_*. 7 and 8 were never used. */
+CheatInfo cheat_info[CHEAT_MAX] = {
+	{"angles",          "angle",    "ban_angle",        CVAR_ANGLES},
+	{"chatclear",       "chat",     "ban_chat_clear",   CVAR_CHAT},
+	{"convar",          "cvar",     "ban_convar",       CVAR_CONVAR},
+	{"nolerp",          "",         "ban_nolerp",       CVAR_NOLERP},
+	{"bhop",            "bunnyhop", "ban_bhop",         CVAR_BHOP},
+	{"aimbot",          "aim",      "ban_aimbot",       CVAR_AIMBOT},
+	{"aimlock",         "lock",     "ban_aimlock",      CVAR_AIMLOCK},
+	{"",                "",         "",                 CVAR_BAN},
+	{"",                "",         "",                 CVAR_BAN},
+	{"macro",           "",         "ban_macro",        CVAR_MACRO},
+	{"name",            "filter",   "ban_name_newline", CVAR_FILTER_NAME},
+	{"speedhack",       "",         "",                 CVAR_SPEEDHACK},
+	{"infected_damage", "infected", "",                 CVAR_INFECTED_DMG},
+	{"survivor_damage", "survivor", "",                 CVAR_SURVIVOR_DMG}
+};
 
 /* Banlength overwrite. */
 int ban_length_overwrite[CHEAT_MAX];
@@ -281,7 +305,9 @@ int ban_length_overwrite[CHEAT_MAX];
 /* Database. */
 Database lil_db;
 char sql_buffer[1500]; /* It's probably bigger than what you need, but better be safe than sorry I guess. */
-char db_name[64]; /* Database config name from hcvar[CVAR_DATABASE]. */
+
+/* Stores a limit of a limits file, false when the name is unknown. */
+typedef LimitSetter = function bool (const char[] name, int limit);
 
 /* Misc. */
 EngineVersion g_bGame;
@@ -313,7 +339,6 @@ int playerinfo_buttons[MAXPLAYERS + 1][CMD_LENGTH];
 int playerinfo_actions[MAXPLAYERS + 1][CMD_LENGTH];
 int playerinfo_aimlock_sus[MAXPLAYERS + 1];
 int playerinfo_aimlock[MAXPLAYERS + 1];
-float playerinfo_time_bumpercart[MAXPLAYERS + 1];
 float playerinfo_time_teleported[MAXPLAYERS + 1];
 float playerinfo_time_camera_forced[MAXPLAYERS + 1];
 float playerinfo_time_ghost[MAXPLAYERS + 1];

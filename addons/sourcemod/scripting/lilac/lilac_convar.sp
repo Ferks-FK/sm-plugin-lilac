@@ -144,34 +144,42 @@ public Action timer_query(Handle timer)
 	return Plugin_Continue;
 }
 
-/* What the rule accepts, for reports. */
-static void convar_expected_text(int rule, char[] buffer, int maxlen)
+/* Checks a value, and writes what the rule accepts for the reports. */
+static bool convar_rule_check(int rule, const char[] text, char[] expected, int maxlen)
 {
+    float value, low, high;
+
+    /* expected_value/max_value are tagged any: retag them explicitly,
+     * otherwise spcomp 1.13 does not compare them as floats
+     * (see srcdslab/sm-plugin-lilac#41). */
     if (convar_rules[rule].is_float) {
-        float expected = view_as<float>(convar_rules[rule].expected_value);
-        float maxval = view_as<float>(convar_rules[rule].max_value);
-
-        if (convar_rules[rule].is_range)
-            FormatEx(buffer, maxlen, "%.1f to %.1f", expected, maxval);
-        else if (convar_rules[rule].is_minimum)
-            FormatEx(buffer, maxlen, ">= %.1f", expected);
-        else if (convar_rules[rule].is_maximum)
-            FormatEx(buffer, maxlen, "< %.1f", expected);
-        else
-            FormatEx(buffer, maxlen, "%.1f", expected);
-    } else {
-        int expected = convar_rules[rule].expected_value;
-        int maxval = view_as<int>(convar_rules[rule].max_value);
-
-        if (convar_rules[rule].is_range)
-            FormatEx(buffer, maxlen, "%d to %d", expected, maxval);
-        else if (convar_rules[rule].is_minimum)
-            FormatEx(buffer, maxlen, ">= %d", expected);
-        else if (convar_rules[rule].is_maximum)
-            FormatEx(buffer, maxlen, "< %d", expected);
-        else
-            FormatEx(buffer, maxlen, "%d", expected);
+        value = StringToFloat(text);
+        low = view_as<float>(convar_rules[rule].expected_value);
+        high = view_as<float>(convar_rules[rule].max_value);
     }
+    else {
+        value = float(StringToInt(text));
+        low = float(view_as<int>(convar_rules[rule].expected_value));
+        high = float(view_as<int>(convar_rules[rule].max_value));
+    }
+
+    if (convar_rules[rule].is_range) {
+        FormatEx(expected, maxlen, "%.1f to %.1f", low, high);
+        return value >= low && value <= high;
+    }
+
+    if (convar_rules[rule].is_minimum) {
+        FormatEx(expected, maxlen, ">= %.1f", low);
+        return value >= low;
+    }
+
+    if (convar_rules[rule].is_maximum) {
+        FormatEx(expected, maxlen, "< %.1f", low);
+        return value < low;
+    }
+
+    FormatEx(expected, maxlen, "%.1f", low);
+    return value == low;
 }
 
 public void query_reply(QueryCookie cookie, int client, ConVarQueryResult result, const char[] cvarName, const char[] cvarValue, any value)
@@ -217,41 +225,8 @@ public void query_reply(QueryCookie cookie, int client, ConVarQueryResult result
         else if (StrEqual(normalizedValue, "false", false))
             strcopy(normalizedValue, sizeof(normalizedValue), "0");
 
-        bool is_valid;
-
-        if (convar_rules[i].is_float) {
-            /* expected_value/max_value are tagged any: retag them as float
-             * explicitly, otherwise spcomp 1.13 does not compare them as
-             * floats (see srcdslab/sm-plugin-lilac#41). */
-            float expected = view_as<float>(convar_rules[i].expected_value);
-            float maxval = view_as<float>(convar_rules[i].max_value);
-            float fval = StringToFloat(normalizedValue);
-            if (convar_rules[i].is_range)
-                is_valid = (fval >= expected && fval <= maxval);
-            else if (convar_rules[i].is_minimum)
-                is_valid = (fval >= expected);
-            else if (convar_rules[i].is_maximum)
-                is_valid = (fval < expected);
-            else
-                is_valid = (fval == expected);
-        } else {
-            int expected = convar_rules[i].expected_value;
-            int maxval = view_as<int>(convar_rules[i].max_value);
-            int ival = StringToInt(normalizedValue);
-            if (convar_rules[i].is_range)
-                is_valid = (ival >= expected && ival <= maxval);
-            else if (convar_rules[i].is_minimum)
-                is_valid = (ival >= expected);
-            else if (convar_rules[i].is_maximum)
-                is_valid = (ival < expected);
-            else
-                is_valid = (ival == expected);
-        }
-
-        if (is_valid)
+        if (convar_rule_check(i, normalizedValue, expected_text, sizeof(expected_text)))
             return;
-
-        convar_expected_text(i, expected_text, sizeof(expected_text));
 
         break;
     }

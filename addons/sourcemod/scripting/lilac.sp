@@ -293,7 +293,7 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
             lilac_macro_check(client, buttons, lbuttons[client]);
 
         /* Detect bhop. */
-        if (!force_disable_bhop && icvar[CVAR_BHOP])
+        if (icvar[CVAR_BHOP])
             lilac_bhop_check(client, buttons, lbuttons[client]);
 
         /* Command numbers, for the speedhack check. */

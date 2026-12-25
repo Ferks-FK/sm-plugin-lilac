@@ -19,7 +19,7 @@
 void lilac_warn_admins(int client, int cheat, int detections)
 {
 	char name[MAX_NAME_LENGTH];
-	char type[16];
+	char type[32];
 	int admins[MAXPLAYERS + 1];
 	int n = 0;
 	
@@ -44,17 +44,8 @@ void lilac_warn_admins(int client, int cheat, int detections)
 	if (!n)
 		return;
 	
-	switch (cheat) {
-	case CHEAT_BHOP:      { strcopy(type, sizeof(type), "Bhop"); }
-	case CHEAT_AIMBOT:    { strcopy(type, sizeof(type), "Aimbot"); }
-	case CHEAT_AIMLOCK:   { strcopy(type, sizeof(type), "Aimlock"); }
-	case CHEAT_SPEEDHACK:     { strcopy(type, sizeof(type), "Speedhack"); }
-	case CHEAT_INFECTED_DMG:  { strcopy(type, sizeof(type), "Infected Damage Exploit"); }
-	case CHEAT_SURVIVOR_DMG:  { strcopy(type, sizeof(type), "Survivor Damage Exploit"); }
-	/* Macros have their own warning system. */
-	default: { return; }
-	}
-	
+	GetCheatName(cheat, type, sizeof(type));
+
 	if (!GetClientName(client, name, sizeof(name)))
 		strcopy(name, sizeof(name), "[NAME_ERROR]");
 	
@@ -102,7 +93,6 @@ void lilac_reset_client(int client)
     playerinfo_index[client] = 0;
     playerinfo_aimlock_sus[client] = 0;
     playerinfo_aimlock[client] = 0;
-    playerinfo_time_bumpercart[client] = 0.0;
     playerinfo_time_teleported[client] = 0.0;
     playerinfo_time_camera_forced[client] = 0.0;
     playerinfo_time_ghost[client] = 0.0;
@@ -544,6 +534,73 @@ void lilac_log_telemetry_setup()
         lilac_log_damage_clock_setup();
 }
 
+/* Reads a limits file, lines of "name" "whole number", 0 turns it off. */
+void lilac_load_limits(const char[] file, const char[] root, const char[] label, LimitSetter set)
+{
+	char path[PLATFORM_MAX_PATH], list[256];
+	int count = 0;
+
+	BuildPath(Path_SM, path, sizeof(path), file);
+
+	if (!FileExists(path))
+		return;
+
+	KeyValues kv = new KeyValues(root);
+
+	if (!kv.ImportFromFile(path)) {
+		PrintToServer("[Lilac] Cannot read %s.", file);
+		delete kv;
+		return;
+	}
+
+	list[0] = '\0';
+
+	if (kv.GotoFirstSubKey(false)) {
+		do {
+			char name[64], text[16];
+			int limit;
+			bool known = false;
+
+			kv.GetSectionName(name, sizeof(name));
+			kv.GetString(NULL_STRING, text, sizeof(text));
+
+			if (text[0] != '\0' && StringToIntEx(text, limit) == strlen(text) && limit >= 0) {
+				Call_StartFunction(null, set);
+				Call_PushString(name);
+				Call_PushCell(limit);
+				Call_Finish(known);
+			}
+
+			if (!known) {
+				PrintToServer("[Lilac] %s: ignoring \"%s\" \"%s\", use a known name and a whole number, 0 or more.",
+					file, name, text);
+				continue;
+			}
+
+			Format(list, sizeof(list), "%s%s%s %d", list, (count ? ", " : ""), name, limit);
+			count++;
+		} while (kv.GotoNextKey(false));
+	}
+
+	delete kv;
+
+	if (count == 0)
+		return;
+
+	PrintToServer("[Lilac] %s: %d limit(s) read from %s.", label, count, file);
+
+	if (icvar[CVAR_LOG]) {
+		char date[512];
+
+		FormatTime(date, sizeof(date), dateformat, GetTime());
+		FormatEx(line_buffer, sizeof(line_buffer),
+			"%s [Version %s] %s limits read from %s: %s.",
+			date, PLUGIN_VERSION, label, file, list);
+
+		lilac_log(false);
+	}
+}
+
 /* True when a detection of this cheat ends in a ban. */
 bool lilac_ban_active(int cheat)
 {
@@ -552,22 +609,12 @@ bool lilac_ban_active(int cheat)
 		return false;
 
 	/* Log only mode of the module, in which case, don't ban. */
-	switch (cheat) {
-	case CHEAT_ANGLES: { return icvar[CVAR_ANGLES] >= 0; }
-	case CHEAT_CHATCLEAR: { return icvar[CVAR_CHAT] >= 0; }
-	case CHEAT_CONVAR: { return icvar[CVAR_CONVAR] >= 0; }
-	case CHEAT_NOLERP: { return icvar[CVAR_NOLERP] >= 0; }
-	case CHEAT_BHOP: { return icvar[CVAR_BHOP] >= 0; }
-	case CHEAT_MACRO: { return icvar[CVAR_MACRO] >= 0; }
-	case CHEAT_NEWLINE_NAME: { return icvar[CVAR_FILTER_NAME] >= 0; }
-	}
-
-	return true;
+	return icvar[cheat_info[cheat].cvar] >= 0;
 }
 
 void lilac_ban_client(int client, int cheat)
 {
-	char reason[128];
+	char reason[128], cheat_name[32];
 	int lang = LANG_SERVER;
 
 	/* Banning is disabled or log only, don't forward the ban and don't ban. */
@@ -577,32 +624,18 @@ void lilac_ban_client(int client, int cheat)
 	if (icvar[CVAR_BAN_LANGUAGE])
 		lang = client;
 
-	switch (cheat) {
-	case CHEAT_ANGLES: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] %T", PLUGIN_VERSION, "ban_angle", lang); }
-	case CHEAT_CHATCLEAR: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] %T", PLUGIN_VERSION, "ban_chat_clear", lang); }
-	case CHEAT_CONVAR: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] %T", PLUGIN_VERSION, "ban_convar", lang, playerinfo_detected[client]); }
-	case CHEAT_NOLERP: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] %T", PLUGIN_VERSION, "ban_nolerp", lang); }
-	case CHEAT_BHOP: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] %T", PLUGIN_VERSION, "ban_bhop", lang); }
-	case CHEAT_AIMBOT: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] %T", PLUGIN_VERSION, "ban_aimbot", lang); }
-	case CHEAT_AIMLOCK: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] %T", PLUGIN_VERSION, "ban_aimlock", lang); }
-	case CHEAT_MACRO: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] %T", PLUGIN_VERSION, "ban_macro", lang); }
-	case CHEAT_NEWLINE_NAME: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] %T", PLUGIN_VERSION, "ban_name_newline", lang); }
-	case CHEAT_SPEEDHACK: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] Speedhack", PLUGIN_VERSION); }
-	case CHEAT_INFECTED_DMG: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] Infected Damage Exploit", PLUGIN_VERSION); }
-	case CHEAT_SURVIVOR_DMG: { Format(reason, sizeof(reason),
-		"[Little Anti-Cheat %s] Survivor Damage Exploit", PLUGIN_VERSION); }
-	default: return;
+	if (cheat == CHEAT_CONVAR) {
+		Format(reason, sizeof(reason), "[Little Anti-Cheat %s] %T",
+			PLUGIN_VERSION, "ban_convar", lang, playerinfo_detected[client]);
+	}
+	else if (cheat_info[cheat].phrase[0]) {
+		Format(reason, sizeof(reason), "[Little Anti-Cheat %s] %T",
+			PLUGIN_VERSION, cheat_info[cheat].phrase, lang);
+	}
+	else {
+		GetCheatName(cheat, cheat_name, sizeof(cheat_name));
+		Format(reason, sizeof(reason), "[Little Anti-Cheat %s] %s",
+			PLUGIN_VERSION, cheat_name);
 	}
 
 	lilac_forward_client_ban(client, cheat);

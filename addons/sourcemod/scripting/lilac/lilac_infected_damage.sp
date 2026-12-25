@@ -82,75 +82,20 @@ static void lilac_infected_damage_find_cvars()
 	for (int i = 0; i < sizeof(inf_dmg_cvar_name); i++)
 		inf_dmg_cvar_handle[i] = FindConVar(inf_dmg_cvar_name[i]);
 
-	lilac_infected_damage_load_file();
+	lilac_load_limits(INF_DMG_CONFIG, "InfectedDamage", "Infected damage", lilac_infected_damage_set_limit);
 }
 
 /* A server whose plugins change the damage of a class needs its own limit. */
-static void lilac_infected_damage_load_file()
+public bool lilac_infected_damage_set_limit(const char[] name, int limit)
 {
-	char path[PLATFORM_MAX_PATH], list[256];
-	int count = 0;
-
-	BuildPath(Path_SM, path, sizeof(path), INF_DMG_CONFIG);
-
-	if (!FileExists(path))
-		return;
-
-	KeyValues kv = new KeyValues("InfectedDamage");
-
-	if (!kv.ImportFromFile(path)) {
-		PrintToServer("[Lilac] Cannot read %s.", INF_DMG_CONFIG);
-		delete kv;
-		return;
+	for (int i = 1; i <= 8; i++) {
+		if (StrEqual(name, inf_dmg_class_name[i], false)) {
+			inf_dmg_file_limit[i] = limit;
+			return true;
+		}
 	}
 
-	list[0] = '\0';
-
-	if (kv.GotoFirstSubKey(false)) {
-		do {
-			char name[32], text[16];
-			int limit, zclass = 0;
-
-			kv.GetSectionName(name, sizeof(name));
-			kv.GetString(NULL_STRING, text, sizeof(text));
-
-			for (int i = 1; i <= 8; i++) {
-				if (StrEqual(name, inf_dmg_class_name[i], false)) {
-					zclass = i;
-					break;
-				}
-			}
-
-			/* A class name and a whole number, 0 turns the class off. */
-			if (zclass == 0 || text[0] == '\0' || StringToIntEx(text, limit) != strlen(text) || limit < 0) {
-				PrintToServer("[Lilac] %s: ignoring \"%s\" \"%s\", use a class name and a whole number, 0 or more.",
-					INF_DMG_CONFIG, name, text);
-				continue;
-			}
-
-			inf_dmg_file_limit[zclass] = limit;
-			Format(list, sizeof(list), "%s%s%s %d", list, (count ? ", " : ""), inf_dmg_class_name[zclass], limit);
-			count++;
-		} while (kv.GotoNextKey(false));
-	}
-
-	delete kv;
-
-	if (count == 0)
-		return;
-
-	PrintToServer("[Lilac] Infected damage: %d limit(s) read from %s.", count, INF_DMG_CONFIG);
-
-	if (icvar[CVAR_LOG]) {
-		char date[64];
-
-		FormatTime(date, sizeof(date), dateformat, GetTime());
-		FormatEx(line_buffer, sizeof(line_buffer),
-			"%s [Version %s] Infected damage limits read from %s: %s.",
-			date, PLUGIN_VERSION, INF_DMG_CONFIG, list);
-
-		lilac_log(false);
-	}
+	return false;
 }
 
 /* How much the cvars of this class are above the measured values. */
