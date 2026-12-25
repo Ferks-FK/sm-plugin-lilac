@@ -1,3 +1,11 @@
+1.8.11
+- Fix the log date format and the minimum values of some ConVars being lost when the plugin is reloaded.
+- Bhop: timers of the previous map no longer remove detections of the current one.
+- Bhop: the lilac_bhop_set values (custom mode) are kept across maps, and are right on the first map after a restart.
+- Log the SteamID as "(pending)" when Steam has not validated it yet, instead of STEAM_ID_STOP_IGNORING_RETVALS.
+- Macro: the detection number in the log now matches the database.
+- Show the reason when the database connection fails.
+
 1.8.10
 - Aimbot: with lilac_telemetry 1 (L4D2), also check the exact shot that killed and compare it with the one the module picks, in lilac_aimbot_shot.log. It never changes a decision.
 - Aimbot: ignore Tank kills (L4D2). The game reports the death when the animation ends, so the aim checked was not the one of the kill.
