@@ -117,7 +117,7 @@ void database_log(int client, char[] cheat, int detection=DATABASE_BAN, float da
 	else
 		TrimString(name);
 
-	GetClientAuthId(client, AuthId_Steam2, steamid, sizeof(steamid), true);
+	lilac_get_steamid(client, steamid, sizeof(steamid));
 	GetClientIP(client, ip, sizeof(ip), true);
 
 	GetClientAbsOrigin(client, pos);
