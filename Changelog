@@ -1,3 +1,7 @@
+1.8.12.1
+- Infected Damage: fix a false ban when a Spitter changes team or class while the acid is still on the map. The acid is always checked with the Spitter limit.
+- Infected Damage: ignore fire and explosions, they belong to who started them even after changing team.
+
 1.8.12
 - Simplify the code of the ConVars, cheat names, ConVar rules and limits files. Detections and bans are unchanged.
 - lilac_get_bans_length and the help of lilac_set_ban_length now list the Survivor Damage module.
