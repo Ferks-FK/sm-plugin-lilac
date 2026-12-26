@@ -98,78 +98,19 @@ static void lilac_survivor_damage_init_maps()
 	weapon_dmg_threshold.SetValue("melee", 630);
 	weapon_dmg_threshold.SetValue("chainsaw", 1155);
 
-	lilac_survivor_damage_load_file();
+	lilac_load_limits(SURV_DMG_CONFIG, "SurvivorDamage", "Survivor damage", lilac_survivor_damage_set_limit);
 }
 
 /* A server that changes the damage of a weapon needs its own limit. */
-static void lilac_survivor_damage_load_file()
+public bool lilac_survivor_damage_set_limit(const char[] name, int limit)
 {
-	char path[PLATFORM_MAX_PATH];
+	if (weapon_dmg_file == null)
+		weapon_dmg_file = new StringMap();
 
-	BuildPath(Path_SM, path, sizeof(path), SURV_DMG_CONFIG);
+	weapon_dmg_threshold.SetValue(name, limit);
+	weapon_dmg_file.SetValue(name, 1);
 
-	if (!FileExists(path))
-		return;
-
-	KeyValues kv = new KeyValues("SurvivorDamage");
-
-	if (!kv.ImportFromFile(path)) {
-		PrintToServer("[Lilac] Cannot read %s.", SURV_DMG_CONFIG);
-		delete kv;
-		return;
-	}
-
-	weapon_dmg_file = new StringMap();
-
-	if (kv.GotoFirstSubKey(false)) {
-		do {
-			char weapon[64], text[16];
-			int limit;
-
-			kv.GetSectionName(weapon, sizeof(weapon));
-			kv.GetString(NULL_STRING, text, sizeof(text));
-
-			/* Whole numbers only, 0 turns the weapon off. */
-			if (text[0] == '\0' || StringToIntEx(text, limit) != strlen(text) || limit < 0) {
-				PrintToServer("[Lilac] %s: ignoring \"%s\" \"%s\", the limit must be a whole number, 0 or more.",
-					SURV_DMG_CONFIG, weapon, text);
-				continue;
-			}
-
-			weapon_dmg_threshold.SetValue(weapon, limit);
-			weapon_dmg_file.SetValue(weapon, 1);
-		} while (kv.GotoNextKey(false));
-	}
-
-	delete kv;
-
-	if (weapon_dmg_file.Size == 0)
-		return;
-
-	PrintToServer("[Lilac] Survivor damage: %d limit(s) read from %s.", weapon_dmg_file.Size, SURV_DMG_CONFIG);
-
-	if (icvar[CVAR_LOG]) {
-		char date[64], weapon[64], list[256];
-		StringMapSnapshot snap = weapon_dmg_file.Snapshot();
-
-		list[0] = '\0';
-
-		for (int i = 0; i < snap.Length; i++) {
-			int limit;
-
-			snap.GetKey(i, weapon, sizeof(weapon));
-			weapon_dmg_threshold.GetValue(weapon, limit);
-			Format(list, sizeof(list), "%s%s%s %d", list, (i ? ", " : ""), weapon, limit);
-		}
-
-		delete snap;
-		FormatTime(date, sizeof(date), dateformat, GetTime());
-		FormatEx(line_buffer, sizeof(line_buffer),
-			"%s [Version %s] Survivor damage limits read from %s: %s.",
-			date, PLUGIN_VERSION, SURV_DMG_CONFIG, list);
-
-		lilac_log(false);
-	}
+	return true;
 }
 
 /* For the status command. */

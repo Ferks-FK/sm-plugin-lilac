@@ -163,9 +163,7 @@ void lilac_config_setup()
         FCVAR_PROTECTED, true, 0.0, true, 15.0);
 
     for (int i = 0; i < CVAR_MAX; i++) {
-        if (i != CVAR_LOG_DATE)
-            icvar[i] = clamp_cvar(i, hcvar[i].IntValue);
-
+        icvar[i] = clamp_cvar(i, hcvar[i].IntValue);
         hcvar[i].AddChangeHook(cvar_change);
     }
 
@@ -446,60 +444,29 @@ public Action lilac_set_ban_length(int args)
 		PrintToServer("Example:\n\tlilac_set_ban_length bhop 15\n\t(Sets bhop ban to 15 minutes)");
 		PrintToServer("\nIf ban length is -1, then the ban length will be the ConVar lilac_ban_length's value.");
 		PrintToServer("\nPossible cheat arguments:");
-		PrintToServer("\tlilac_set_ban_length angles <minutes>");
-		PrintToServer("\tlilac_set_ban_length chatclear <minutes>");
-		PrintToServer("\tlilac_set_ban_length convar <minutes>");
-		PrintToServer("\tlilac_set_ban_length nolerp <minutes>");
-		PrintToServer("\tlilac_set_ban_length bhop <minutes>");
-		PrintToServer("\tlilac_set_ban_length aimbot <minutes>");
-		PrintToServer("\tlilac_set_ban_length aimlock <minutes>");
-		PrintToServer("\tlilac_set_ban_length macro <minutes>");
-		PrintToServer("\tlilac_set_ban_length speedhack <minutes>");
-		PrintToServer("\tlilac_set_ban_length infected_damage <minutes>");
-		PrintToServer("\tlilac_set_ban_length name <minutes>\n");
+
+		for (int i = 0; i < CHEAT_MAX; i++) {
+			if (cheat_info[i].command[0])
+				PrintToServer("\tlilac_set_ban_length %s <minutes>", cheat_info[i].command);
+		}
+
+		PrintToServer("");
 
 		return Plugin_Handled;
 	}
 
 	GetCmdArg(1, feature, sizeof(feature));
 
-	if (StrEqual(feature, "angles", false) || StrEqual(feature, "angle", false)) {
-		index = CHEAT_ANGLES;
+	for (int i = 0; i < CHEAT_MAX; i++) {
+		if (!cheat_info[i].command[0])
+			continue;
+
+		if (StrEqual(feature, cheat_info[i].command, false)
+			|| (cheat_info[i].alias[0] && StrEqual(feature, cheat_info[i].alias, false)))
+			index = i;
 	}
-	else if (StrEqual(feature, "chat", false) || StrEqual(feature, "chatclear", false)) {
-		index = CHEAT_CHATCLEAR;
-	}
-	else if (StrEqual(feature, "convar", false) || StrEqual(feature, "cvar", false)) {
-		index = CHEAT_CONVAR;
-	}
-	else if (StrEqual(feature, "nolerp", false)) {
-		index = CHEAT_NOLERP;
-	}
-	else if (StrEqual(feature, "bhop", false) || StrEqual(feature, "bunnyhop", false)) {
-		index = CHEAT_BHOP;
-	}
-	else if (StrEqual(feature, "aimbot", false) || StrEqual(feature, "aim", false)) {
-		index = CHEAT_AIMBOT;
-	}
-	else if (StrEqual(feature, "aimlock", false) || StrEqual(feature, "lock", false)) {
-		index = CHEAT_AIMLOCK;
-	}
-	else if (StrEqual(feature, "macro", false)) {
-		index = CHEAT_MACRO;
-	}
-	else if (StrEqual(feature, "speedhack", false)) {
-		index = CHEAT_SPEEDHACK;
-	}
-	else if (StrEqual(feature, "infected_damage", false) || StrEqual(feature, "infected", false)) {
-		index = CHEAT_INFECTED_DMG;
-	}
-	else if (StrEqual(feature, "survivor_damage", false) || StrEqual(feature, "survivor", false)) {
-		index = CHEAT_SURVIVOR_DMG;
-	}
-	else if (StrEqual(feature, "name", false) || StrEqual(feature, "filter", false)) {
-		index = CHEAT_NEWLINE_NAME;
-	}
-	else {
+
+	if (index == -1) {
 		PrintToServer("Error: Unknown cheat feature \"%s\"", feature);
 		return Plugin_Handled;
 	}
@@ -521,22 +488,8 @@ public Action lilac_set_ban_length(int args)
 
 	/* Show confirmation message with new ban length */
 	char cheat_name[32];
-	switch (index) {
-		case CHEAT_ANGLES: strcopy(cheat_name, sizeof(cheat_name), "Angles");
-		case CHEAT_CHATCLEAR: strcopy(cheat_name, sizeof(cheat_name), "Chat Clear");
-		case CHEAT_CONVAR: strcopy(cheat_name, sizeof(cheat_name), "ConVar");
-		case CHEAT_NOLERP: strcopy(cheat_name, sizeof(cheat_name), "NoLerp");
-		case CHEAT_BHOP: strcopy(cheat_name, sizeof(cheat_name), "Bhop");
-		case CHEAT_AIMBOT: strcopy(cheat_name, sizeof(cheat_name), "Aimbot");
-		case CHEAT_AIMLOCK: strcopy(cheat_name, sizeof(cheat_name), "Aimlock");
-		case CHEAT_MACRO: strcopy(cheat_name, sizeof(cheat_name), "Macro");
-        case CHEAT_SPEEDHACK: strcopy(cheat_name, sizeof(cheat_name), "Speedhack");
-		case CHEAT_NEWLINE_NAME: strcopy(cheat_name, sizeof(cheat_name), "Newline Name");
-		case CHEAT_INFECTED_DMG: strcopy(cheat_name, sizeof(cheat_name), "Infected Damage Exploit");
-		case CHEAT_SURVIVOR_DMG: strcopy(cheat_name, sizeof(cheat_name), "Survivor Damage Exploit");
-		default: strcopy(cheat_name, sizeof(cheat_name), "Unknown");
-	}
-	
+	GetCheatName(index, cheat_name, sizeof(cheat_name));
+
 	if (time == -1) {
 		PrintToServer("[Lilac] Changed %s ban length to use global ConVar 'lilac_ban_length' (%d minutes).", 
 			cheat_name, icvar[CVAR_BAN_LENGTH]);
@@ -556,52 +509,18 @@ public Action lilac_get_bans_length(int args)
 	PrintToServer("(Values in minutes, -1 = Use global ConVar 'lilac_ban_length')");
 	PrintToServer("");
 
-	PrintToServer("Cheat Type          : Custom Length : Effective Length");
-	PrintToServer("------------------------------------------------");
+	PrintToServer("Cheat Type              : Custom Length : Effective Length");
+	PrintToServer("----------------------------------------------------");
 
-	// Angles
-	int effective_length = (ban_length_overwrite[CHEAT_ANGLES] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_ANGLES];
-	PrintToServer("Angles              : %-13d : %d", ban_length_overwrite[CHEAT_ANGLES], effective_length);
+	for (int i = 0; i < CHEAT_MAX; i++) {
+		char cheat_name[32];
 
-	// Chat Clear
-	effective_length = (ban_length_overwrite[CHEAT_CHATCLEAR] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_CHATCLEAR];
-	PrintToServer("Chat Clear          : %-13d : %d", ban_length_overwrite[CHEAT_CHATCLEAR], effective_length);
+		if (!cheat_info[i].command[0])
+			continue;
 
-	// ConVar
-	effective_length = (ban_length_overwrite[CHEAT_CONVAR] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_CONVAR];
-	PrintToServer("ConVar              : %-13d : %d", ban_length_overwrite[CHEAT_CONVAR], effective_length);
-
-	// NoLerp
-	effective_length = (ban_length_overwrite[CHEAT_NOLERP] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_NOLERP];
-	PrintToServer("NoLerp              : %-13d : %d", ban_length_overwrite[CHEAT_NOLERP], effective_length);
-
-	// Bhop
-	effective_length = (ban_length_overwrite[CHEAT_BHOP] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_BHOP];
-	PrintToServer("Bhop                : %-13d : %d", ban_length_overwrite[CHEAT_BHOP], effective_length);
-
-	// Aimbot
-	effective_length = (ban_length_overwrite[CHEAT_AIMBOT] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_AIMBOT];
-	PrintToServer("Aimbot              : %-13d : %d", ban_length_overwrite[CHEAT_AIMBOT], effective_length);
-
-	// Aimlock
-	effective_length = (ban_length_overwrite[CHEAT_AIMLOCK] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_AIMLOCK];
-	PrintToServer("Aimlock             : %-13d : %d", ban_length_overwrite[CHEAT_AIMLOCK], effective_length);
-
-	// Macro
-	effective_length = (ban_length_overwrite[CHEAT_MACRO] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_MACRO];
-	PrintToServer("Macro               : %-13d : %d", ban_length_overwrite[CHEAT_MACRO], effective_length);
-
-	// Newline Name
-	effective_length = (ban_length_overwrite[CHEAT_NEWLINE_NAME] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_NEWLINE_NAME];
-	PrintToServer("Newline Name        : %-13d : %d", ban_length_overwrite[CHEAT_NEWLINE_NAME], effective_length);
-
-	// Speedhack
-	effective_length = (ban_length_overwrite[CHEAT_SPEEDHACK] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_SPEEDHACK];
-	PrintToServer("Speedhack           : %-13d : %d", ban_length_overwrite[CHEAT_SPEEDHACK], effective_length);
-
-	// Infected Damage Exploit
-	effective_length = (ban_length_overwrite[CHEAT_INFECTED_DMG] <= -1) ? icvar[CVAR_BAN_LENGTH] : ban_length_overwrite[CHEAT_INFECTED_DMG];
-	PrintToServer("Infected Damage     : %-13d : %d", ban_length_overwrite[CHEAT_INFECTED_DMG], effective_length);
+		GetCheatName(i, cheat_name, sizeof(cheat_name));
+		PrintToServer("%-24s: %-13d : %d", cheat_name, ban_length_overwrite[i], get_ban_length(i));
+	}
 
 	PrintToServer("");
 	PrintToServer("Global ConVar 'lilac_ban_length' = %d minutes", icvar[CVAR_BAN_LENGTH]);
@@ -642,199 +561,86 @@ public Action lilac_date_list(int args)
 
 public void cvar_change(ConVar convar, const char[] oldValue, const char[] newValue)
 {
-    char cvarname[64];
-    char testdate[512];
+	for (int i = 0; i < CVAR_MAX; i++) {
+		/* Thanks to MAGNAT2645 for informing me I could do this! */
+		if (convar == hcvar[i]) {
+			lilac_cvar_changed(i, newValue);
+			return;
+		}
+	}
 
-    /* Thanks to MAGNAT2645 for informing me I could do this! */
-    if (convar == hcvar[CVAR_ENABLE]) {
-        icvar[CVAR_ENABLE] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_WELCOME]) {
-        icvar[CVAR_WELCOME] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_AR]) {
-        icvar[CVAR_AR] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_SB]) {
-        icvar[CVAR_SB] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_MA]) {
-        icvar[CVAR_MA] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_SOURCEIRC]) {
-        icvar[CVAR_SOURCEIRC] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_LOG]) {
-        icvar[CVAR_LOG] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_LOG_EXTRA]) {
-        icvar[CVAR_LOG_EXTRA] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_LOG_MISC]) {
-        icvar[CVAR_LOG_MISC] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_LOG_DATE]) {
-        lilac_setup_date_format(newValue);
-        
-        FormatTime(testdate, sizeof(testdate), dateformat, GetTime());
-        PrintToServer("Date Format Preview: %s", testdate);
-    }
-    else if (convar == hcvar[CVAR_BAN]) {
-        icvar[CVAR_BAN] = StringToInt(newValue);
+	char cvarname[64];
+	convar.GetName(cvarname, sizeof(cvarname));
 
-        if (!icvar[CVAR_BAN])
-            PrintToServer("[Little Anti-Cheat %s] WARNING: 'lilac_ban' has been set to 0, banning of cheaters has been disabled.", PLUGIN_VERSION);
-    }
-    else if (convar == hcvar[CVAR_BAN_LENGTH]) {
-        icvar[CVAR_BAN_LENGTH] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_BAN_LANGUAGE]) {
-        icvar[CVAR_BAN_LANGUAGE] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_CHEAT_WARN]) {
-        icvar[CVAR_CHEAT_WARN] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_ANGLES]) {
-        icvar[CVAR_ANGLES] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_PATCH_ANGLES]) {
-        icvar[CVAR_PATCH_ANGLES] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_CHAT]) {
-        icvar[CVAR_CHAT] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_CONVAR]) {
-        icvar[CVAR_CONVAR] = clamp_cvar(CVAR_CONVAR, StringToInt(newValue));
-    }
-    else if (convar == hcvar[CVAR_NOLERP]) {
-        icvar[CVAR_NOLERP] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_BHOP]) {
-        icvar[CVAR_BHOP] = StringToInt(newValue);
+	if (StrEqual(cvarname, "sv_maxupdaterate", false)) {
+		/* NoLerp checks need to know this value. */
+		lilac_lerp_maxupdaterate_changed(StringToInt(newValue));
 
-        for (int i = 0; i < BHOP_MAX; i++)
-            bhop_custom_set[i] = false;
+		/* Changing this convar mid-game can cause false positives.
+		 * Ignore players already in-game. */
+		for (int i = 1; i <= MaxClients; i++)
+			lilac_lerp_ignore_nolerp_client(i);
+	}
+	else if (StrEqual(cvarname, "sv_client_min_interp_ratio", false)
+		|| StrEqual(cvarname, "sv_client_max_interp_ratio", false)) {
+		lilac_lerp_ratio_changed(StringToInt(newValue));
+	}
+	else if (StrEqual(cvarname, "sv_cheats", false)) {
+		sv_cheats = StringToInt(newValue);
 
-        lilac_bhop_set_preset();
-    }
-    else if (convar == hcvar[CVAR_AIMBOT]) {
-        icvar[CVAR_AIMBOT] = clamp_cvar(CVAR_AIMBOT, StringToInt(newValue));
-    }
-    else if (convar == hcvar[CVAR_AIMBOT_AUTOSHOOT]) {
-        icvar[CVAR_AIMBOT_AUTOSHOOT] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_AIMLOCK]) {
-        icvar[CVAR_AIMLOCK] = clamp_cvar(CVAR_AIMLOCK, StringToInt(newValue));
-    }
-    else if (convar == hcvar[CVAR_AIMLOCK_LIGHT]) {
-        icvar[CVAR_AIMLOCK_LIGHT] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_BACKTRACK_PATCH]) {
-        icvar[CVAR_BACKTRACK_PATCH] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_BACKTRACK_TOLERANCE]) {
-        icvar[CVAR_BACKTRACK_TOLERANCE] = StringToInt(newValue);
-        
-        if (icvar[CVAR_BACKTRACK_TOLERANCE] > 2)
-            PrintToServer("[Little Anti-Cheat %s] WARNING: It is not recommeded to set backtrack tolerance above 2, only do this if you understand what this means.", PLUGIN_VERSION);
-    }
-    else if (convar == hcvar[CVAR_MAX_PING]) {
-        icvar[CVAR_MAX_PING] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_MAX_PING_SPEC]) {
-        icvar[CVAR_MAX_PING_SPEC] = clamp_cvar(CVAR_MAX_PING_SPEC, StringToInt(newValue));
-    }
-    else if (convar == hcvar[CVAR_MAX_LERP]) {
-        icvar[CVAR_MAX_LERP] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_MACRO]) {
-        icvar[CVAR_MACRO] = StringToInt(newValue);
+		/* Delay convar checks for 30 seconds. */
+		time_sv_cheats = GetTime() + QUERY_TIMEOUT;
+	}
+}
 
-        if (icvar[CVAR_MACRO] > 0)
-            PrintToServer("[Little Anti-Cheat %s] WARNING: It's recommended to use log-only method for now.", PLUGIN_VERSION);
+/* A Lilac ConVar changed. Most of them only need the new number. */
+static void lilac_cvar_changed(int cvar, const char[] value)
+{
+	int old = icvar[cvar];
 
-        /* Settings changed, reset counters. */
-        for (int i = 1; i <= MaxClients; i++)
-            lilac_macro_reset_client(i);
-    }
-    else if (convar == hcvar[CVAR_MACRO_WARNING]) {
-        icvar[CVAR_MACRO_WARNING] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_MACRO_DEAL_METHOD]) {
-        icvar[CVAR_MACRO_DEAL_METHOD] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_MACRO_MODE]) {
-        icvar[CVAR_MACRO_MODE] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_FILTER_NAME]) {
-        icvar[CVAR_FILTER_NAME] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_FILTER_CHAT]) {
-        icvar[CVAR_FILTER_CHAT] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_LOSS_FIX]) {
-        icvar[CVAR_LOSS_FIX] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_NET_VETO]) {
-        icvar[CVAR_NET_VETO] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_SPEEDHACK]) {
-        icvar[CVAR_SPEEDHACK] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_DATABASE]) {
-        strcopy(db_name, sizeof(db_name), newValue);
-    }
-    else if (convar == hcvar[CVAR_INFECTED_DMG]) {
-        icvar[CVAR_INFECTED_DMG] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_SURVIVOR_DMG]) {
-        icvar[CVAR_SURVIVOR_DMG] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_TELEMETRY]) {
-        int old = icvar[CVAR_TELEMETRY];
+	icvar[cvar] = clamp_cvar(cvar, StringToInt(value));
 
-        icvar[CVAR_TELEMETRY] = StringToInt(newValue);
+	switch (cvar) {
+	case CVAR_LOG_DATE: {
+		char testdate[512];
 
-        if (!(old & TELEMETRY_NETWORK) && (icvar[CVAR_TELEMETRY] & TELEMETRY_NETWORK))
-            lilac_network_burst_reset_all();
+		lilac_setup_date_format(value);
+		FormatTime(testdate, sizeof(testdate), dateformat, GetTime());
+		PrintToServer("Date Format Preview: %s", testdate);
+	}
+	case CVAR_BAN: {
+		if (!icvar[cvar])
+			PrintToServer("[Little Anti-Cheat %s] WARNING: 'lilac_ban' has been set to 0, banning of cheaters has been disabled.", PLUGIN_VERSION);
+	}
+	case CVAR_BHOP: {
+		for (int i = 0; i < BHOP_MAX; i++)
+			bhop_custom_set[i] = false;
 
-        lilac_log_telemetry_setup();
-    }
-    else if (convar == hcvar[CVAR_DISCORD]) {
-        icvar[CVAR_DISCORD] = StringToInt(newValue);
-    }
-    else if (convar == hcvar[CVAR_DISCORD_WEBHOOK]) {
-        /* A new URL may fix whatever made the last one fail. */
-        lilac_discord_reset();
-    }
-    else {
-        convar.GetName(cvarname, sizeof(cvarname));
-        
-        if (StrEqual(cvarname, "sv_autobunnyhopping", false)) {
-            force_disable_bhop = StringToInt(newValue);
-        }
-        else if (StrEqual(cvarname, "sv_maxupdaterate", false)) {
-            /* NoLerp checks need to know this value. */
-            lilac_lerp_maxupdaterate_changed(StringToInt(newValue));
+		lilac_bhop_set_preset();
+	}
+	case CVAR_BACKTRACK_TOLERANCE: {
+		if (icvar[cvar] > 2)
+			PrintToServer("[Little Anti-Cheat %s] WARNING: It is not recommeded to set backtrack tolerance above 2, only do this if you understand what this means.", PLUGIN_VERSION);
+	}
+	case CVAR_MACRO: {
+		if (icvar[cvar] > 0)
+			PrintToServer("[Little Anti-Cheat %s] WARNING: It's recommended to use log-only method for now.", PLUGIN_VERSION);
 
-            /* Changing this convar mid-game can cause false positives.
-            * Ignore players already in-game. */
-            for (int i = 1; i <= MaxClients; i++)
-                lilac_lerp_ignore_nolerp_client(i);
-        }
-        else if (StrEqual(cvarname, "sv_client_min_interp_ratio", false)) {
-            lilac_lerp_ratio_changed(StringToInt(newValue));
-        }
-        else if (StrEqual(cvarname, "sv_client_max_interp_ratio", false)) {
-            lilac_lerp_ratio_changed(StringToInt(newValue));
-        }
-        else if (StrEqual(cvarname, "sv_cheats", false)) {
-            sv_cheats = StringToInt(newValue);
-            
-            /* Delay convar checks for 30 seconds. */
-            time_sv_cheats = GetTime() + QUERY_TIMEOUT;
-        }
-    }
+		/* Settings changed, reset counters. */
+		for (int i = 1; i <= MaxClients; i++)
+			lilac_macro_reset_client(i);
+	}
+	case CVAR_TELEMETRY: {
+		if (!(old & TELEMETRY_NETWORK) && (icvar[cvar] & TELEMETRY_NETWORK))
+			lilac_network_burst_reset_all();
+
+		lilac_log_telemetry_setup();
+	}
+	case CVAR_DISCORD_WEBHOOK: {
+		/* A new URL may fix whatever made the last one fail. */
+		lilac_discord_reset();
+	}
+	}
 }
 
 /* The value a module really uses, on load and on change. */

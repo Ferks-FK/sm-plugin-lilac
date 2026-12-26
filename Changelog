@@ -1,3 +1,8 @@
+1.8.12
+- Simplify the code of the ConVars, cheat names, ConVar rules and limits files. Detections and bans are unchanged.
+- lilac_get_bans_length and the help of lilac_set_ban_length now list the Survivor Damage module.
+- Show the full cheat name in the admin warnings, it was cut for the Infected and Survivor Damage modules.
+
 1.8.11
 - Fix the log date format and the minimum values of some ConVars being lost when the plugin is reloaded.
 - Bhop: timers of the previous map no longer remove detections of the current one.
