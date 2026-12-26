@@ -18,6 +18,8 @@
 
 #define INF_DMG_BUF_SIZE    128
 #define INF_DMG_MAX_FACTOR  4.0
+#define INF_DMG_ACID        (1 << 10)              /* Spitter acid. */
+#define INF_DMG_FIRE        ((1 << 3) | (1 << 6))  /* DMG_BURN, DMG_BLAST. */
 
 /* Limits of this server, read from this file. They replace the built-in ones. */
 #define INF_DMG_CONFIG      "configs/lilac_infected_damage.cfg"
@@ -198,6 +200,7 @@ public Action lilac_infected_damage_reload(int args)
 static int   inf_dmg_tick       [MAXPLAYERS + 1][INF_DMG_BUF_SIZE];
 static int   inf_dmg_amount     [MAXPLAYERS + 1][INF_DMG_BUF_SIZE];
 static int   inf_dmg_victim     [MAXPLAYERS + 1][INF_DMG_BUF_SIZE];
+static int   inf_dmg_class      [MAXPLAYERS + 1][INF_DMG_BUF_SIZE];
 static int   inf_dmg_head       [MAXPLAYERS + 1];
 static int   inf_dmg_detections [MAXPLAYERS + 1];
 
@@ -239,7 +242,14 @@ public Action event_player_hurt(Event event, const char[] name, bool dontBroadca
     if (skip_due_to_loss(attacker))
         return Plugin_Continue;
 
-    int zclass    = GetEntProp(attacker, Prop_Send, "m_zombieClass");
+    /* Fire and explosions are not attacks of an infected. They belong to
+     * whoever started them, even after changing team. */
+    int dtype = GetEventInt(event, "type");
+    if (dtype & INF_DMG_FIRE)
+        return Plugin_Continue;
+
+    /* Acid stays on the map, its owner may have another class by now. */
+    int zclass    = (dtype & INF_DMG_ACID) ? L4D2_ZC_SPITTER : GetEntProp(attacker, Prop_Send, "m_zombieClass");
     int threshold = lilac_inf_threshold(zclass);
 
     if (threshold == 0)
@@ -254,14 +264,17 @@ public Action event_player_hurt(Event event, const char[] name, bool dontBroadca
         return Plugin_Continue;
 
     /* Damage this victim took in the last second. Hits on other survivors
-     * don't count, so one swing on several of them is not several swings. */
+     * don't count, so one swing on several of them is not several swings.
+     * Hits of another class don't count either, each one has its own limit. */
     int current_tick = GetGameTickCount();
     int total = damage;
     int hits  = 1;
 
     for (int i = 0; i < INF_DMG_BUF_SIZE; i++)
     {
-        if (inf_dmg_tick[attacker][i] <= 0 || inf_dmg_victim[attacker][i] != victim)
+        if (inf_dmg_tick[attacker][i] <= 0
+            || inf_dmg_victim[attacker][i] != victim
+            || inf_dmg_class[attacker][i] != zclass)
             continue;
 
         int age = current_tick - inf_dmg_tick[attacker][i];
@@ -281,6 +294,7 @@ public Action event_player_hurt(Event event, const char[] name, bool dontBroadca
     inf_dmg_tick  [attacker][slot] = current_tick;
     inf_dmg_amount[attacker][slot] = damage;
     inf_dmg_victim[attacker][slot] = victim;
+    inf_dmg_class [attacker][slot] = zclass;
     inf_dmg_head  [attacker]       = (slot + 1) % INF_DMG_BUF_SIZE;
 
     if (total > threshold)
@@ -288,7 +302,7 @@ public Action event_player_hurt(Event event, const char[] name, bool dontBroadca
         char weapon[32];
         GetEventString(event, "weapon", weapon, sizeof(weapon));
 
-        lilac_infected_damage_flag(attacker, victim, zclass, total, damage, threshold, hits, weapon, GetEventInt(event, "type"));
+        lilac_infected_damage_flag(attacker, victim, zclass, total, damage, threshold, hits, weapon, dtype);
     }
 
     return Plugin_Continue;
