@@ -84,17 +84,9 @@ public void OnClientSayCommand_Post(int client, const char[] command, const char
 		lilac_save_player_details(client, sDetails);
 		lilac_forward_client_cheat(client, CHEAT_CHATCLEAR);
 
-		if (icvar[CVAR_LOG]) {
-			lilac_log_setup_client(client);
-			Format(line_buffer, sizeof(line_buffer),
-				"%s %s for Chat-Clear (%s)",
-				line_buffer, LILAC_DETECTED_BANNED_TEXT(CHEAT_CHATCLEAR), sDetails);
-
-			lilac_log(true);
-
-			if (icvar[CVAR_LOG_EXTRA])
-				lilac_log_extra(client);
-		}
+		if (icvar[CVAR_LOG])
+			lilac_log_client(client, LOG_EXTRA_BAN,
+				"%s for Chat-Clear (%s)", LILAC_DETECTED_BANNED_TEXT(CHEAT_CHATCLEAR), sDetails);
 		database_log(client, "chat_clear", DATABASE_BAN);
 
 		lilac_ban_client(client, CHEAT_CHATCLEAR);
@@ -178,32 +170,18 @@ static void check_name(int client, const char []name)
 		lilac_save_player_details(client, name);
 		lilac_forward_client_cheat(client, CHEAT_NEWLINE_NAME);
 
-		if (icvar[CVAR_LOG]) {
-			lilac_log_setup_client(client);
-			Format(line_buffer, sizeof(line_buffer),
-				"%s %s for having newline characters in their name (%s).", line_buffer, LILAC_BANNED_TEXT(CHEAT_NEWLINE_NAME), name);
-
-			lilac_log(true);
-
-			if (icvar[CVAR_LOG_EXTRA])
-				lilac_log_extra(client);
-		}
+		if (icvar[CVAR_LOG])
+			lilac_log_client(client, LOG_EXTRA_BAN,
+				"%s for having newline characters in their name (%s).", LILAC_BANNED_TEXT(CHEAT_NEWLINE_NAME), name);
 		database_log(client, "name_newline", DATABASE_BAN);
 
 		lilac_ban_client(client, CHEAT_NEWLINE_NAME);
 	}
 	else {
 		/* Invalid name. */
-		if (icvar[CVAR_LOG_MISC]) {
-			lilac_log_setup_client(client);
-			Format(line_buffer, sizeof(line_buffer),
-				"%s was kicked for having invalid characters in their name (%s).", line_buffer, name);
-
-			lilac_log(true);
-
-			if (icvar[CVAR_LOG_EXTRA])
-				lilac_log_extra(client);
-		}
+		if (icvar[CVAR_LOG_MISC])
+			lilac_log_client(client, LOG_EXTRA_BAN,
+				"was kicked for having invalid characters in their name (%s).", name);
 		database_log(client, "name_invalid", DATABASE_KICK);
 
 		/* Log only. */

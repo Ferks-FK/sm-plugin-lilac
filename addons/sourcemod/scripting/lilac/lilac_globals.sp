@@ -217,7 +217,7 @@ char inf_dmg_class_name[9][] = {
 #define PLUGIN_NAME      "[Lilac] Little Anti-Cheat"
 #define PLUGIN_AUTHOR    "J_Tanzanite, Ferks-FK"
 #define PLUGIN_DESC      "An opensource Anti-Cheat"
-#define PLUGIN_VERSION   "1.8.13"
+#define PLUGIN_VERSION   "1.8.14"
 #define PLUGIN_URL       "https://github.com/Ferks-FK/sm-plugin-lilac"
 
 /* Set to 0 to remove all shadow-metric code from the build. */
@@ -316,6 +316,11 @@ int tick_rate;
 int macro_max;
 int bhop_settings[BHOP_MAX];
 int bhop_settings_min[BHOP_MAX];
+
+/* Value of lilac_log_extra from which a line gets the extra information. */
+#define LOG_EXTRA_NONE   0
+#define LOG_EXTRA_BAN    1
+#define LOG_EXTRA_ALL    2
 
 char line_buffer[2048];
 char dateformat[512] = "%Y/%m/%d %H:%M:%S";

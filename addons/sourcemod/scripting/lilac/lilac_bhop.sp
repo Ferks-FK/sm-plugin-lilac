@@ -154,16 +154,9 @@ static void lilac_detected_bhop(int client, bool force_log, bool banning)
 		&& !reached_total)
 		lilac_warn_admins(client, CHEAT_BHOP, detections[client]);
 
-	if (icvar[CVAR_LOG]) {
-		lilac_log_setup_client(client);
-		Format(line_buffer, sizeof(line_buffer),
-			"%s is suspected of using Bhop (%s).",
-			line_buffer, sDetails);
-		lilac_log(true);
-
-		if (icvar[CVAR_LOG_EXTRA] == 2)
-			lilac_log_extra(client);
-	}
+	if (icvar[CVAR_LOG])
+		lilac_log_client(client, LOG_EXTRA_ALL,
+			"is suspected of using Bhop (%s).", sDetails);
 	database_log(client, "bhop", detections[client], float(perfect_bhops[client]), float(jump_ticks[client]));
 
 	if (reached_total)
@@ -178,16 +171,9 @@ static void lilac_ban_bhop(int client)
 
 	playerinfo_banned_flags[client][CHEAT_BHOP] = true;
 
-	if (icvar[CVAR_LOG]) {
-		lilac_log_setup_client(client);
-		Format(line_buffer, sizeof(line_buffer),
-			"%s %s for Bhop.",
-			line_buffer, LILAC_DETECTED_BANNED_TEXT(CHEAT_BHOP));
-		lilac_log(true);
-
-		if (icvar[CVAR_LOG_EXTRA])
-			lilac_log_extra(client);
-	}
+	if (icvar[CVAR_LOG])
+		lilac_log_client(client, LOG_EXTRA_BAN,
+			"%s for Bhop.", LILAC_DETECTED_BANNED_TEXT(CHEAT_BHOP));
 	database_log(client, "bhop", DATABASE_BAN);
 
 	lilac_ban_client(client, CHEAT_BHOP);

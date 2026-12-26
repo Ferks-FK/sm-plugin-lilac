@@ -146,16 +146,9 @@ static int lilac_inf_threshold(int zclass)
 	if (FloatAbs(factor - inf_dmg_last_factor[zclass]) > 0.01) {
 		inf_dmg_last_factor[zclass] = factor;
 
-		if (icvar[CVAR_LOG]) {
-			char date[64];
-
-			FormatTime(date, sizeof(date), dateformat, GetTime());
-			FormatEx(line_buffer, sizeof(line_buffer),
-				"%s [Version %s] Infected damage limit of %s is %d (damage cvars x%.2f).",
-				date, PLUGIN_VERSION, inf_dmg_class_name[zclass], limit, factor);
-
-			lilac_log(false);
-		}
+		if (icvar[CVAR_LOG])
+			lilac_log_server("Infected damage limit of %s is %d (damage cvars x%.2f).",
+				inf_dmg_class_name[zclass], limit, factor);
 	}
 
 	return limit;
@@ -334,17 +327,8 @@ static void lilac_infected_damage_flag(int attacker, int victim, int zclass, int
 		lilac_warn_admins(attacker, CHEAT_INFECTED_DMG, inf_dmg_detections[attacker]);
 
 	if (icvar[CVAR_LOG])
-	{
-		lilac_log_setup_client(attacker);
-		Format(line_buffer, sizeof(line_buffer),
-			"%s is suspected of using an infected damage exploit (%s).",
-			line_buffer, sDetails);
-
-		lilac_log(true);
-
-		if (icvar[CVAR_LOG_EXTRA] == 2)
-			lilac_log_extra(attacker);
-	}
+		lilac_log_client(attacker, LOG_EXTRA_ALL,
+			"is suspected of using an infected damage exploit (%s).", sDetails);
 
 	database_log(attacker, "infected_damage", inf_dmg_detections[attacker],
 		float(total), float(threshold));
@@ -353,16 +337,8 @@ static void lilac_infected_damage_flag(int attacker, int victim, int zclass, int
 		&& icvar[CVAR_INFECTED_DMG] >= INFECTED_DMG_BAN_MIN)
 	{
 		if (icvar[CVAR_LOG])
-		{
-			lilac_log_setup_client(attacker);
-			Format(line_buffer, sizeof(line_buffer),
-				"%s %s for using an infected damage exploit.", line_buffer, LILAC_BANNED_TEXT(CHEAT_INFECTED_DMG));
-
-			lilac_log(true);
-
-			if (icvar[CVAR_LOG_EXTRA])
-				lilac_log_extra(attacker);
-		}
+			lilac_log_client(attacker, LOG_EXTRA_BAN,
+				"%s for using an infected damage exploit.", LILAC_BANNED_TEXT(CHEAT_INFECTED_DMG));
 
 		database_log(attacker, "infected_damage", DATABASE_BAN);
 
