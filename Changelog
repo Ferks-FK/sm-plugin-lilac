@@ -1,3 +1,8 @@
+1.8.13
+- ConVar: check all the ConVars of a player at once, every 5 seconds, instead of one at a time. A full check took 4 minutes and 20 seconds.
+- ConVar: mat_hdr_level, fov_desired and cl_fov are only checked in Left 4 Dead 2. In other games mat_hdr_level is a video option, and players with HDR off could be punished.
+- ConVar: check 25 more ConVars in Left 4 Dead 2 (fog, bloom, exposure, flashlight and debug drawing). All of them are protected by sv_cheats.
+
 1.8.12
 - Simplify the code of the ConVars, cheat names, ConVar rules and limits files. Detections and bans are unchanged.
 - lilac_get_bans_length and the help of lilac_set_ban_length now list the Survivor Damage module.
