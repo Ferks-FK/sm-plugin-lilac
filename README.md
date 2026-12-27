@@ -4,7 +4,7 @@ Little Anti-Cheat (Lilac) is a free and open source anti-cheat for Source games,
 It was originally developed by J_Tanzanite, and this repository is a maintained fork of the [SRCDSLAB fork](https://github.com/srcdslab/sm-plugin-lilac), with extra focus on Left 4 Dead 2 servers.\
 This Anti-Cheat is by no means perfect, and it is bypassable to some extent, but it should still be helpful in dealing with cheaters :)
 
-Current version: **1.8.12.1** (see the [`Changelog`](Changelog) for the release notes).
+Current version: **1.8.12.2** (see the [`Changelog`](Changelog) for the release notes).
 
 ### Current Cheat Detections:
  - Angle-Cheats (Basic Anti-Aims and Duckspeed).
@@ -145,17 +145,17 @@ These two modules watch for that:
  - **Survivor damage** watches survivors shooting or hitting the Tank.
 
 If a player deals more damage in one second than is possible in a normal game, it counts as a detection.\
-The first detection is not logged, and detections are forgotten after 10 minutes, so a single strange moment (like lag) won't get anyone banned.
+The first detection only goes to `lilac.log`, and detections are forgotten after 10 minutes, so a single strange moment (like lag) won't get anyone banned.
 
 You can control them with `lilac_infected_damage` and `lilac_survivor_damage`: `0` = disabled, `1` = log only, `3` or more = ban on that detection.
 
 **Q: My server changes the damage of a weapon, how do I stop the Survivor damage false positives?**\
-A: The limits are the most damage one survivor can do to a Tank in one second, with the normal damage of the game. If a plugin changes the damage, give that weapon its own limit in `addons/sourcemod/configs/lilac_survivor_damage.cfg` (see `lilac_survivor_damage.cfg.example`). A value there replaces the built-in one, `0` turns the check off for that weapon. Apply it with `lilac_survivor_damage_reload`, and `lilac_ban_status` lists the limits in use.
+A: The limits are the most damage one survivor can do to a Tank in one second, with the normal damage of the game. The melee limit follows the max health of the Tank. If a plugin or config (like ZoneMod) changes the damage, give that weapon its own limit in `addons/sourcemod/configs/lilac_survivor_damage.cfg` (see `lilac_survivor_damage.cfg.example`). A value there replaces the built-in one, `0` turns the check off for that weapon. Apply it with `lilac_survivor_damage_reload`, and `lilac_ban_status` lists the limits in use.
 
 To find the right value, set `lilac_survivor_damage 1` and `lilac_telemetry 8`, play normally and look at the highest `GameClock` in `lilac_damage_clock.log` (or `DmgInWindow` in `lilac.log`) of players you trust. Use that value plus a margin of about 5%, and raise it until the lines stop.
 
 **Q: A plugin on my server changes the damage of an infected, how do I stop the Infected damage false positives?**\
-A: Lilac follows the damage cvars of the game (`z_pounce_damage`, `z_charge_max_damage`, `z_charger_pound_dmg`, ...) by itself, so changing the damage through those cvars needs nothing else. It cannot know the damage that a plugin adds, so give that class its own limit in `addons/sourcemod/configs/lilac_infected_damage.cfg` (copy `lilac_infected_damage.cfg.example`). The limit is the most damage one survivor can take from one infected in one second and it is used as it is, the damage cvars of that class stop counting. `0` turns the check off for that class. A class without a line keeps following the cvars. Apply it with `lilac_infected_damage_reload`, and `lilac_ban_status` lists the limits in use.
+A: Lilac follows the damage cvars of the game (`z_pounce_damage`, `z_charge_max_damage`, `z_charger_pound_dmg`, ...) by itself, so changing the damage through those cvars needs nothing else. In co-op the limits follow the difficulty too. Fire, Spitter acid and the Smoker tongue are not checked, a cheat cannot speed them up. It cannot know the damage that a plugin adds, so give that class its own limit in `addons/sourcemod/configs/lilac_infected_damage.cfg` (copy `lilac_infected_damage.cfg.example`). The limit is the most damage one survivor can take from one infected in one second and it is used as it is, the damage cvars of that class stop counting. `0` turns the check off for that class. A class without a line keeps following the cvars. Apply it with `lilac_infected_damage_reload`, and `lilac_ban_status` lists the limits in use.
 
 To find the right value, set `lilac_infected_damage 1`, play normally and look at the highest `DmgInWindow` of players you trust (the `Weapon` and `Type` of the line tell where the damage comes from). Use that value plus a margin of about 5%.
 

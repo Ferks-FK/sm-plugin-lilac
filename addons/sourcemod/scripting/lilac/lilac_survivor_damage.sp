@@ -21,15 +21,18 @@
 
 	Tracks damage per (attacker, weapon) instead of per victim class — the
 	weapon is what has a physical rate-of-fire ceiling, not the target.
-	Thresholds below are real per-weapon maximums from a week of production
-	calibration, +5% margin. Fire/explosive weapons have no threshold entry
-	on purpose (see the threshold gate below) since a cheat can't meaningfully
-	boost AoE damage the way it can a weapon's fire rate.
+	Thresholds below are the most each weapon can do in one second, +5%: damage
+	x shots of the official game, without plugins or configs that change it.
+	The minigun and the chainsaw were measured on real servers.
+	Fire/explosive weapons have no threshold entry on purpose (see the
+	threshold gate below) since a cheat can't meaningfully boost AoE damage
+	the way it can a weapon's fire rate.
 	Tank only for now — widen once other classes are calibrated.
 */
 
 #define SURV_DMG_WINDOW      1.0
 #define SURV_DMG_BUF_SIZE    128
+#define SURV_DMG_MELEE_RATIO 0.105 /* Two melee hits of 5% of the Tank's max health, +5%. */
 #define SURV_DMG_CLOCK_COOLDOWN 5.0
 
 /* IsPlayerAlive()/tank_killed don't reliably catch the Tank's death
@@ -86,17 +89,17 @@ static void lilac_survivor_damage_init_maps()
 	weapon_dmg_threshold = new StringMap();
 
 	/* Firearms. */
-	weapon_dmg_threshold.SetValue("pistol", 294);
-	weapon_dmg_threshold.SetValue("pistol_magnum", 332);
-	weapon_dmg_threshold.SetValue("smg", 340);
-	weapon_dmg_threshold.SetValue("smg_silenced", 429);
-	weapon_dmg_threshold.SetValue("pumpshotgun", 504);
-	weapon_dmg_threshold.SetValue("shotgun_chrome", 502);
+	weapon_dmg_threshold.SetValue("pistol", 529);
+	weapon_dmg_threshold.SetValue("pistol_magnum", 336);
+	weapon_dmg_threshold.SetValue("smg", 357);
+	weapon_dmg_threshold.SetValue("smg_silenced", 447);
+	weapon_dmg_threshold.SetValue("pumpshotgun", 525);
+	weapon_dmg_threshold.SetValue("shotgun_chrome", 521);
 	weapon_dmg_threshold.SetValue("prop_minigun_l4d1", 437);
 
 	/* Melee. */
 	weapon_dmg_threshold.SetValue("melee", 630);
-	weapon_dmg_threshold.SetValue("chainsaw", 1155);
+	weapon_dmg_threshold.SetValue("chainsaw", 1260);
 
 	lilac_load_limits(SURV_DMG_CONFIG, "SurvivorDamage", "Survivor damage", lilac_survivor_damage_set_limit);
 }
@@ -111,6 +114,13 @@ public bool lilac_survivor_damage_set_limit(const char[] name, int limit)
 	weapon_dmg_file.SetValue(name, 1);
 
 	return true;
+}
+
+static bool surv_dmg_limit_from_file(const char[] weapon)
+{
+	int from_file;
+
+	return weapon_dmg_file != null && weapon_dmg_file.GetValue(weapon, from_file);
 }
 
 /* For the status command. */
@@ -132,12 +142,13 @@ void lilac_survivor_damage_print_limits()
 	PrintToServer("Survivor damage limits (damage to a Tank in one second, 0 = off):");
 
 	for (int i = 0; i < count; i++) {
-		int limit, from_file;
+		int limit;
 
 		weapon_dmg_threshold.GetValue(names[i], limit);
 
 		PrintToServer("\t%s: %d%s", names[i], limit,
-			(weapon_dmg_file != null && weapon_dmg_file.GetValue(names[i], from_file)) ? " (file)" : "");
+			surv_dmg_limit_from_file(names[i]) ? " (file)"
+			: StrEqual(names[i], "melee") ? " (or 10.5% of the max health of the Tank)" : "");
 	}
 }
 
@@ -243,6 +254,15 @@ public Action event_player_hurt_survivor_dmg(Event event, const char[] name, boo
     int threshold = 0;
     weapon_dmg_threshold.GetValue(weapon, threshold);
 
+    /* Melee damage follows the max health of the Tank. */
+    if (StrEqual(weapon, "melee") && !surv_dmg_limit_from_file(weapon))
+    {
+        int limit = RoundToCeil(float(GetEntProp(victim, Prop_Send, "m_iMaxHealth")) * SURV_DMG_MELEE_RATIO);
+
+        if (limit > threshold)
+            threshold = limit;
+    }
+
     if (threshold > 0 && real_total > threshold)
         lilac_survivor_damage_clock_note(attacker, weapon, threshold, total, real_total);
 
@@ -266,14 +286,13 @@ static void lilac_survivor_damage_clock_note(int attacker, const char[] weapon, 
     surv_dmg_clock_last[attacker] = real_now;
 
     char sNet[192], sMsg[448];
-    float ahead = GetGameTime() - (float(GetGameTickCount()) * GetTickInterval());
     int cmds = lilac_recent_cmd_count(attacker, GetGameTime());
 
     lilac_network_format(attacker, sNet, sizeof(sNet));
 
     FormatEx(sMsg, sizeof(sMsg),
         "Weapon: %s | Threshold: %d | GameClock: %d | RealClock: %d | ClockAhead: %.2f | Cmds1s: %d | ServerLag: %s | %s",
-        weapon, threshold, total, real_total, ahead, cmds,
+        weapon, threshold, total, real_total, lilac_clock_ahead(), cmds,
         lilac_server_is_lagging() ? "yes" : "no", sNet);
 
     lilac_log_damage_clock(attacker, sMsg);
@@ -300,22 +319,12 @@ static void lilac_survivor_damage_flag(int attacker, int victim, const char[] we
 
 	char sDetails[256];
 	Format(sDetails, sizeof(sDetails),
-		"Detection: %d | Weapon: %s | DmgInWindow: %d | Threshold: %d | LastHit: %d | Victim: %N",
+		"Detection: %d | Weapon: %s | DmgInWindow: %d | Threshold: %d | LastHit: %d | ClockAhead: %.2f | Victim: %N",
 		surv_dmg_detections[attacker], weapon, total,
-		threshold, last_hit, victim);
+		threshold, last_hit, lilac_clock_ahead(), victim);
 
 	lilac_save_player_details(attacker, sDetails);
 	lilac_forward_client_cheat(attacker, CHEAT_SURVIVOR_DMG);
-
-	/* First detection: only forward, don't warn or log yet.
-	 * A single spike can happen on high-loss servers. */
-	if (surv_dmg_detections[attacker] < 2)
-		return;
-
-	lilac_discord_report(attacker, CHEAT_SURVIVOR_DMG, DISCORD_SUSPECT);
-
-	if (icvar[CVAR_CHEAT_WARN])
-		lilac_warn_admins(attacker, CHEAT_SURVIVOR_DMG, surv_dmg_detections[attacker]);
 
 	if (icvar[CVAR_LOG])
 	{
@@ -329,6 +338,16 @@ static void lilac_survivor_damage_flag(int attacker, int victim, const char[] we
 		if (icvar[CVAR_LOG_EXTRA] == 2)
 			lilac_log_extra(attacker);
 	}
+
+	/* First detection: only the log, don't warn anyone yet.
+	 * A single spike can happen on high-loss servers. */
+	if (surv_dmg_detections[attacker] < 2)
+		return;
+
+	lilac_discord_report(attacker, CHEAT_SURVIVOR_DMG, DISCORD_SUSPECT);
+
+	if (icvar[CVAR_CHEAT_WARN])
+		lilac_warn_admins(attacker, CHEAT_SURVIVOR_DMG, surv_dmg_detections[attacker]);
 
 	database_log(attacker, "survivor_damage", surv_dmg_detections[attacker],
 		float(total), float(threshold));
