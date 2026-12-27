@@ -140,7 +140,7 @@ The reason for this is simple, if you only kicked high ping players, they could 
 A: It shouldn't. Ping, packet loss, or many commands arriving at once are never used as proof. The module looks at two things a connection can't cause:
 
  - **Fake choke**: the client tells the server how many packets it held back, and some cheats lie about it to break the server's clock correction. Above 300% in L4D2 (500% in the other games) no real connection is possible, and two checks in a row are a ban.
- - **Created time**: a bad connection delays or loses commands, but it never makes new ones. Lilac adds up the seconds of commands each player sent beyond real time, and every 3 seconds is one detection. Detections are forgotten after 10 minutes, and `lilac_speedhack` of them are a ban.
+ - **Created time**: a bad connection delays or loses commands, but it never makes new ones. Lilac adds up the seconds of commands each player sent beyond real time, and every 3 seconds is one detection. The worst ping of the player is added to the first 3 seconds, because a late line can deliver that much at once. Detections are forgotten after 10 minutes, and `lilac_speedhack` of them are a ban.
 
 **Q: What are the Infected damage and Survivor damage exploits? (L4D2 only)**\
 A: Some cheats let a player hit much faster than the game normally allows, dealing a huge amount of damage in a split second.\

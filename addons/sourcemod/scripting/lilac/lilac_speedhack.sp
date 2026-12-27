@@ -44,6 +44,7 @@ static float g_flSpeedhackPauseUntil = 0.0;
 
 // Created time, see lilac_speedhack_created().
 static float created_time[MAXPLAYERS + 1];      // When the last check ran.
+static int   created_tick[MAXPLAYERS + 1];      // Server tick of the last check.
 static int   created_num[MAXPLAYERS + 1];       // Highest number since the last check.
 static int   created_num_prev[MAXPLAYERS + 1];  // Highest number before it.
 static float created_secs[MAXPLAYERS + 1];      // Negative = behind, after a stall.
@@ -179,7 +180,17 @@ static void lilac_speedhack_created(int client)
     int num = created_num[client];
     int prev = created_num_prev[client];
 
+    /* Read every time: the first map after a restart starts with a wrong one. */
+    float interval = GetTickInterval();
+
+    /* Players follow the server clock: if it ran ahead of real time, nobody
+     * created that time. */
+    float server = float(GetGameTickCount() - created_tick[client]) * interval;
+    if (server > dt)
+        dt = server;
+
     created_time[client] = now;
+    created_tick[client] = GetGameTickCount();
     cmds_run[client] = 0;
     created_num[client] = 0;
 
@@ -204,9 +215,6 @@ static void lilac_speedhack_created(int client)
     history_run[client][slot] = run;
     history_num[client][slot] = gained;
     history_dt[client][slot] = dt;
-
-    /* Read every time: the first map after a restart starts with a wrong one. */
-    float interval = GetTickInterval();
 
     /* A counter jump runs nothing extra, so only commands that also ran count. */
     if (float(gained - run) * interval > CREATED_JUMP_SECS)
@@ -245,7 +253,10 @@ static void lilac_speedhack_created(int client)
     if (level < 1.0)
         created_counted[client] = 0.0;
 
-    if (secs < created_counted[client] + CREATED_DETECT_SECS)
+    /* A line that was N seconds late can pay back N seconds at once. */
+    float delay = session_net[client][0] / 1000.0;
+
+    if (secs < created_counted[client] + CREATED_DETECT_SECS + delay)
         return;
 
     created_counted[client] += CREATED_DETECT_SECS;

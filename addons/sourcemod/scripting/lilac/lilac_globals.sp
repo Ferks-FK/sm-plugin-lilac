@@ -207,7 +207,6 @@ char inf_dmg_class_name[9][] = {
 #define SERVER_LAG_PAUSE_SECS       5.0
 #define SERVER_LAG_MAP_START_WAIT   15.0
 #define SERVER_LAG_CALIB_SAMPLES    15   // seconds of seeding before the rolling baseline goes live
-#define SERVER_LAG_CALIB_MIN_RATIO  0.5  // seed samples below nominal*this are rejected
 #define SERVER_LAG_BASELINE_ALPHA   0.05 // EWMA weight per healthy window (~20s to fully track a new sustained level)
 
 // TPS counting
