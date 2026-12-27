@@ -833,6 +833,13 @@ bool skip_due_to_loss(int client, float threshold = 0.5, NetFlow flow = NetFlow_
 	return false;
 }
 
+/* How many seconds the clock of the player whose command is running is ahead of
+ * the server. Near 0 for a normal player. */
+float lilac_clock_ahead()
+{
+	return GetGameTime() - (float(GetGameTickCount()) * GetTickInterval());
+}
+
 /* Number of usercmds actually recorded for this client in the last real
  * second. Ground truth for "is this client actually still sending commands
  * on schedule" — independent of whatever the engine's own loss/choke stats

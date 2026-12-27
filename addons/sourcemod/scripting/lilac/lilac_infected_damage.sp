@@ -18,8 +18,10 @@
 
 #define INF_DMG_BUF_SIZE    128
 #define INF_DMG_MAX_FACTOR  4.0
-#define INF_DMG_ACID        (1 << 10)              /* Spitter acid. */
-#define INF_DMG_FIRE        ((1 << 3) | (1 << 6))  /* DMG_BURN, DMG_BLAST. */
+
+/* Damage the infected can't speed up, so it proves nothing about them: fire,
+ * explosions, Spitter acid and the Smoker tongue (runs on the victim's clock). */
+#define INF_DMG_IGNORED     ((1 << 3) | (1 << 6) | (1 << 10) | (1 << 20))
 
 /* Limits of this server, read from this file. They replace the built-in ones. */
 #define INF_DMG_CONFIG      "configs/lilac_infected_damage.cfg"
@@ -32,7 +34,7 @@ static const int inf_dmg_threshold[9] = {0, 15, 0, 50, 60, 10, 40, 0, 60};
  * were measured. If one is raised, the limit of its class goes up by the
  * same ratio. */
 static const char inf_dmg_cvar_name[][] = {
-	"tongue_choke_damage_amount", "tongue_drag_damage_amount", "smoker_pz_claw_dmg",
+	"smoker_pz_claw_dmg",
 	"z_pounce_damage", "z_hunter_max_pounce_bonus_damage", "hunter_pz_claw_dmg",
 	"z_jockey_ride_damage", "z_jockey_ride_damage_interval", "jockey_pz_claw_dmg",
 	"z_charger_pound_dmg", "z_charge_max_damage", "charger_pz_claw_dmg",
@@ -40,7 +42,7 @@ static const char inf_dmg_cvar_name[][] = {
 };
 
 static const float inf_dmg_cvar_ref[] = {
-	5.0, 3.0, 4.0,
+	4.0,
 	5.0, 24.0, 6.0,
 	2.0, 0.5, 4.0,
 	15.0, 10.0, 10.0,
@@ -48,7 +50,7 @@ static const float inf_dmg_cvar_ref[] = {
 };
 
 static const int inf_dmg_cvar_class[] = {
-	1, 1, 1,
+	1,
 	3, 3, 3,
 	5, 5, 5,
 	6, 6, 6,
@@ -57,14 +59,16 @@ static const int inf_dmg_cvar_class[] = {
 
 /* Intervals: smaller means more damage. */
 static const bool inf_dmg_cvar_interval[] = {
-	false, false, false,
+	false,
 	false, false, false,
 	false, true, false,
 	false, false, false,
 	false
 };
 
-static ConVar inf_dmg_cvar_handle[13];
+static ConVar inf_dmg_cvar_handle[sizeof(inf_dmg_cvar_name)];
+static ConVar inf_dmg_mode;
+static ConVar inf_dmg_difficulty;
 static bool   inf_dmg_cvars_found = false;
 static float  inf_dmg_last_factor[9];
 static int    inf_dmg_file_limit[9];
@@ -84,6 +88,9 @@ static void lilac_infected_damage_find_cvars()
 	for (int i = 0; i < sizeof(inf_dmg_cvar_name); i++)
 		inf_dmg_cvar_handle[i] = FindConVar(inf_dmg_cvar_name[i]);
 
+	inf_dmg_mode = FindConVar("mp_gamemode");
+	inf_dmg_difficulty = FindConVar("z_difficulty");
+
 	lilac_load_limits(INF_DMG_CONFIG, "InfectedDamage", "Infected damage", lilac_infected_damage_set_limit);
 }
 
@@ -98,6 +105,27 @@ public bool lilac_infected_damage_set_limit(const char[] name, int limit)
 	}
 
 	return false;
+}
+
+/* In co-op the difficulty multiplies the damage. Versus is always Normal. */
+static float lilac_infected_damage_difficulty()
+{
+	char value[32];
+
+	if (inf_dmg_mode == null || inf_dmg_difficulty == null)
+		return 1.0;
+
+	inf_dmg_mode.GetString(value, sizeof(value));
+
+	if (StrContains(value, "versus", false) != -1 || StrContains(value, "scavenge", false) != -1)
+		return 1.0;
+
+	inf_dmg_difficulty.GetString(value, sizeof(value));
+
+	if (StrEqual(value, "Hard", false))
+		return 2.0;
+
+	return StrEqual(value, "Impossible", false) ? 3.0 : 1.0;
 }
 
 /* How much the cvars of this class are above the measured values. */
@@ -123,6 +151,9 @@ static float lilac_infected_damage_factor(int zclass)
 		if (ratio > factor)
 			factor = ratio;
 	}
+
+	if (zclass != L4D2_ZC_TANK)
+		factor *= lilac_infected_damage_difficulty();
 
 	return (factor > INF_DMG_MAX_FACTOR) ? INF_DMG_MAX_FACTOR : factor;
 }
@@ -242,14 +273,11 @@ public Action event_player_hurt(Event event, const char[] name, bool dontBroadca
     if (skip_due_to_loss(attacker))
         return Plugin_Continue;
 
-    /* Fire and explosions are not attacks of an infected. They belong to
-     * whoever started them, even after changing team. */
     int dtype = GetEventInt(event, "type");
-    if (dtype & INF_DMG_FIRE)
+    if (dtype & INF_DMG_IGNORED)
         return Plugin_Continue;
 
-    /* Acid stays on the map, its owner may have another class by now. */
-    int zclass    = (dtype & INF_DMG_ACID) ? L4D2_ZC_SPITTER : GetEntProp(attacker, Prop_Send, "m_zombieClass");
+    int zclass    = GetEntProp(attacker, Prop_Send, "m_zombieClass");
     int threshold = lilac_inf_threshold(zclass);
 
     if (threshold == 0)
@@ -330,22 +358,12 @@ static void lilac_infected_damage_flag(int attacker, int victim, int zclass, int
 
 	char sDetails[256];
 	Format(sDetails, sizeof(sDetails),
-		"Detection: %d | Class: %s | DmgInWindow: %d | Threshold: %d | LastHit: %d | Hits: %d | Weapon: %s | Type: %d | Victim: %N",
+		"Detection: %d | Class: %s | DmgInWindow: %d | Threshold: %d | LastHit: %d | Hits: %d | Weapon: %s | Type: %d | ClockAhead: %.2f | Victim: %N",
 		inf_dmg_detections[attacker], class_name, total,
-		threshold, last_hit, hits, weapon, dtype, victim);
+		threshold, last_hit, hits, weapon, dtype, lilac_clock_ahead(), victim);
 
 	lilac_save_player_details(attacker, sDetails);
 	lilac_forward_client_cheat(attacker, CHEAT_INFECTED_DMG);
-
-	/* First detection: only forward, don't warn or log yet.
-	 * A single spike can happen on high-loss servers. */
-	if (inf_dmg_detections[attacker] < 2)
-		return;
-
-	lilac_discord_report(attacker, CHEAT_INFECTED_DMG, DISCORD_SUSPECT);
-
-	if (icvar[CVAR_CHEAT_WARN])
-		lilac_warn_admins(attacker, CHEAT_INFECTED_DMG, inf_dmg_detections[attacker]);
 
 	if (icvar[CVAR_LOG])
 	{
@@ -359,6 +377,16 @@ static void lilac_infected_damage_flag(int attacker, int victim, int zclass, int
 		if (icvar[CVAR_LOG_EXTRA] == 2)
 			lilac_log_extra(attacker);
 	}
+
+	/* First detection: only the log, don't warn anyone yet.
+	 * A single spike can happen on high-loss servers. */
+	if (inf_dmg_detections[attacker] < 2)
+		return;
+
+	lilac_discord_report(attacker, CHEAT_INFECTED_DMG, DISCORD_SUSPECT);
+
+	if (icvar[CVAR_CHEAT_WARN])
+		lilac_warn_admins(attacker, CHEAT_INFECTED_DMG, inf_dmg_detections[attacker]);
 
 	database_log(attacker, "infected_damage", inf_dmg_detections[attacker],
 		float(total), float(threshold));
