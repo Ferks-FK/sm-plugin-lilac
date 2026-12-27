@@ -700,16 +700,9 @@ static void lilac_detected_aimbot(int client, float delta, float td, int flags, 
     /* Vetoed: log the evidence and the reason, then stop.
     * No counter increment, no forward, no database entry, no ban. */
     if (net_vetoed) {
-        if (icvar[CVAR_LOG]) {
-            lilac_log_setup_client(client);
-            Format(line_buffer, sizeof(line_buffer),
-                "%s triggered an aimbot detection that was vetoed by network conditions (%s).",
-                line_buffer, sDetails);
-            lilac_log(true);
-
-            if (icvar[CVAR_LOG_EXTRA] == 2)
-                lilac_log_extra(client);
-        }
+        if (icvar[CVAR_LOG])
+            lilac_log_client(client, LOG_EXTRA_ALL,
+                "triggered an aimbot detection that was vetoed by network conditions (%s).", sDetails);
 
         return;
     }
@@ -727,32 +720,17 @@ static void lilac_detected_aimbot(int client, float delta, float td, int flags, 
     if (icvar[CVAR_CHEAT_WARN])
         lilac_warn_admins(client, CHEAT_AIMBOT, aimbot_detection[client]);
 
-    if (icvar[CVAR_LOG]) {
-        lilac_log_setup_client(client);
-        Format(line_buffer, sizeof(line_buffer),
-            "%s is suspected of using an aimbot (%s).",
-            line_buffer, sDetails);
-
-        lilac_log(true);
-
-        if (icvar[CVAR_LOG_EXTRA] == 2)
-            lilac_log_extra(client);
-    }
+    if (icvar[CVAR_LOG])
+        lilac_log_client(client, LOG_EXTRA_ALL,
+            "is suspected of using an aimbot (%s).", sDetails);
     database_log(client, "aimbot", aimbot_detection[client], float(flags), td);
 
     if (aimbot_detection[client] >= icvar[CVAR_AIMBOT]
         && icvar[CVAR_AIMBOT] >= AIMBOT_BAN_MIN) {
 
-        if (icvar[CVAR_LOG]) {
-            lilac_log_setup_client(client);
-            Format(line_buffer, sizeof(line_buffer),
-                "%s %s for Aimbot.", line_buffer, LILAC_BANNED_TEXT(CHEAT_AIMBOT));
-
-            lilac_log(true);
-
-            if (icvar[CVAR_LOG_EXTRA])
-                lilac_log_extra(client);
-        }
+        if (icvar[CVAR_LOG])
+            lilac_log_client(client, LOG_EXTRA_BAN,
+                "%s for Aimbot.", LILAC_BANNED_TEXT(CHEAT_AIMBOT));
         database_log(client, "aimbot", DATABASE_BAN);
 
         playerinfo_banned_flags[client][CHEAT_AIMBOT] = true;

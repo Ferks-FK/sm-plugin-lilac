@@ -67,17 +67,9 @@ static void lilac_detected_angles(int client, float ang[3])
 	lilac_save_player_details(client, sDetails);
 	lilac_forward_client_cheat(client, CHEAT_ANGLES);
 
-	if (icvar[CVAR_LOG]) {
-		lilac_log_setup_client(client);
-		Format(line_buffer, sizeof(line_buffer),
-			"%s %s for Angle-Cheats (%s).",
-			line_buffer, LILAC_DETECTED_BANNED_TEXT(CHEAT_ANGLES), sDetails);
-
-		lilac_log(true);
-
-		if (icvar[CVAR_LOG_EXTRA])
-			lilac_log_extra(client);
-	}
+	if (icvar[CVAR_LOG])
+		lilac_log_client(client, LOG_EXTRA_BAN,
+			"%s for Angle-Cheats (%s).", LILAC_DETECTED_BANNED_TEXT(CHEAT_ANGLES), sDetails);
 
 	/* no need to add more data, these 3 angles are already included. */
 	database_log(client, "angles", DATABASE_BAN);

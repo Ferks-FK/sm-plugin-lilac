@@ -132,17 +132,9 @@ static void lilac_detected_macro(int client, int type)
 		return;
 
 	/* Log (2 == detect, but no logging). */
-	if (icvar[CVAR_LOG] && icvar[CVAR_MACRO] < 2) {
-		lilac_log_setup_client(client);
-		Format(line_buffer, sizeof(line_buffer),
-			"%s was detected of using %s.",
-			line_buffer, sDetails);
-
-		lilac_log(true);
-
-		if (icvar[CVAR_LOG_EXTRA])
-			lilac_log_extra(client);
-	}
+	if (icvar[CVAR_LOG] && icvar[CVAR_MACRO] < 2)
+		lilac_log_client(client, LOG_EXTRA_BAN,
+			"was detected of using %s.", sDetails);
 
 	int char_index;
 	while (string[char_index]) {
