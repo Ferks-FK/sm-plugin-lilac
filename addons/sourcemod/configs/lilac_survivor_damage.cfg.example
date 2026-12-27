@@ -10,11 +10,11 @@
 {
 	// Built-in limits, for reference.
 	// "pistol"				"529"
-	// "pistol_magnum"		"378"
-	// "smg"				"393"
-	// "smg_silenced"		"482"
-	// "pumpshotgun"		"572"
-	// "shotgun_chrome"		"530"
+	// "pistol_magnum"		"336"
+	// "smg"				"357"
+	// "smg_silenced"		"447"
+	// "pumpshotgun"		"525"
+	// "shotgun_chrome"		"521"
 	// "prop_minigun_l4d1"	"437"
 	// "melee"				"630"	(or 10.5% of the max health of the Tank, if higher)
 	// "chainsaw"			"1260"

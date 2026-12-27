@@ -22,7 +22,7 @@
 	Tracks damage per (attacker, weapon) instead of per victim class — the
 	weapon is what has a physical rate-of-fire ceiling, not the target.
 	Thresholds below are the most each weapon can do in one second, +5%: damage
-	x shots, with the values of the game or of ZoneMod/ZoneHunters when higher.
+	x shots of the official game, without plugins or configs that change it.
 	The minigun and the chainsaw were measured on real servers.
 	Fire/explosive weapons have no threshold entry on purpose (see the
 	threshold gate below) since a cheat can't meaningfully boost AoE damage
@@ -90,11 +90,11 @@ static void lilac_survivor_damage_init_maps()
 
 	/* Firearms. */
 	weapon_dmg_threshold.SetValue("pistol", 529);
-	weapon_dmg_threshold.SetValue("pistol_magnum", 378);
-	weapon_dmg_threshold.SetValue("smg", 393);
-	weapon_dmg_threshold.SetValue("smg_silenced", 482);
-	weapon_dmg_threshold.SetValue("pumpshotgun", 572);
-	weapon_dmg_threshold.SetValue("shotgun_chrome", 530);
+	weapon_dmg_threshold.SetValue("pistol_magnum", 336);
+	weapon_dmg_threshold.SetValue("smg", 357);
+	weapon_dmg_threshold.SetValue("smg_silenced", 447);
+	weapon_dmg_threshold.SetValue("pumpshotgun", 525);
+	weapon_dmg_threshold.SetValue("shotgun_chrome", 521);
 	weapon_dmg_threshold.SetValue("prop_minigun_l4d1", 437);
 
 	/* Melee. */

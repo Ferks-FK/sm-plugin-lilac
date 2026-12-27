@@ -150,7 +150,7 @@ The first detection only goes to `lilac.log`, and detections are forgotten after
 You can control them with `lilac_infected_damage` and `lilac_survivor_damage`: `0` = disabled, `1` = log only, `3` or more = ban on that detection.
 
 **Q: My server changes the damage of a weapon, how do I stop the Survivor damage false positives?**\
-A: The limits are the most damage one survivor can do to a Tank in one second, with the normal damage of the game or of ZoneMod. The melee limit follows the max health of the Tank. If a plugin changes the damage, give that weapon its own limit in `addons/sourcemod/configs/lilac_survivor_damage.cfg` (see `lilac_survivor_damage.cfg.example`). A value there replaces the built-in one, `0` turns the check off for that weapon. Apply it with `lilac_survivor_damage_reload`, and `lilac_ban_status` lists the limits in use.
+A: The limits are the most damage one survivor can do to a Tank in one second, with the normal damage of the game. The melee limit follows the max health of the Tank. If a plugin or config (like ZoneMod) changes the damage, give that weapon its own limit in `addons/sourcemod/configs/lilac_survivor_damage.cfg` (see `lilac_survivor_damage.cfg.example`). A value there replaces the built-in one, `0` turns the check off for that weapon. Apply it with `lilac_survivor_damage_reload`, and `lilac_ban_status` lists the limits in use.
 
 To find the right value, set `lilac_survivor_damage 1` and `lilac_telemetry 8`, play normally and look at the highest `GameClock` in `lilac_damage_clock.log` (or `DmgInWindow` in `lilac.log`) of players you trust. Use that value plus a margin of about 5%, and raise it until the lines stop.
 
