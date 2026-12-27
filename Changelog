@@ -3,6 +3,13 @@
 - ConVar: mat_hdr_level, fov_desired and cl_fov are only checked in Left 4 Dead 2. In other games mat_hdr_level is a video option, and players with HDR off could be punished.
 - ConVar: check 25 more ConVars in Left 4 Dead 2 (fog, bloom, exposure, flashlight and debug drawing). All of them are protected by sv_cheats.
 
+1.8.12.2
+- Survivor Damage: raise the limits of the pistol, magnum, SMGs, shotguns and chainsaw, honest players could go over them.
+- Survivor Damage: the melee limit follows the max health of the Tank.
+- Infected Damage: ignore the Smoker tongue and the Spitter acid, the Smoker or Spitter can't speed them up.
+- Infected Damage: the limits follow the difficulty in co-op.
+- Both damage modules: write the first detection to lilac.log, and how far the clock of the player is ahead (ClockAhead).
+
 1.8.12.1
 - Infected Damage: fix a false ban when a Spitter changes team or class while the acid is still on the map. The acid is always checked with the Spitter limit.
 - Infected Damage: ignore fire and explosions, they belong to who started them even after changing team.
