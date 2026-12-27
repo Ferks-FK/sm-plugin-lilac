@@ -347,22 +347,6 @@ void lilac_log_damage_clock(int client, const char[] message)
 	lilac_log_telemetry(TELEMETRY_DAMAGE, damage_clock_log_file, client, "damage clock: ", message);
 }
 
-void lilac_log_angle_metric(int client, float eu_delta, float tr_delta,
-	float eu_total, float tr_total, float eu_final, float tr_final,
-	float shot_pitch, int eu_flags, int tr_flags, int ticks)
-{
-	char message[256];
-	FormatEx(message, sizeof(message),
-		"AngleMetric | Ticks: %d | Pitch: %.1f | Delta: %.2f/%.2f | TotalDelta: %.2f/%.2f | FinalDist: %.2f/%.2f | Flags: %d/%d | Ratio: %.3f%s",
-		ticks, shot_pitch,
-		eu_delta, tr_delta, eu_total, tr_total, eu_final, tr_final,
-		eu_flags, tr_flags,
-		(tr_total > 0.01) ? (eu_total / tr_total) : 0.0,
-		(eu_flags != tr_flags) ? " <<< DISAGREE" : "");
-
-	lilac_log_telemetry(TELEMETRY_AIMBOT, angle_metric_log_file, client, "", message);
-}
-
 void lilac_log_first_time_setup()
 {
 	/* Some admins may not understand how to interpret cheat logs
@@ -394,13 +378,19 @@ void lilac_log_telemetry_setup()
 Smooth-Telemetry fields: N | CV | Jerk | TotalDelta | FinalDist\n\
 Bypass-Telemetry fields: N | CV | Jerk | TotalDelta | FinalDist | PreConverge | PostConverge\n");
 
-		if (g_bGame == Engine_Left4Dead2)
-			lilac_log_telemetry_create(aimbot_shot_log_file, "Aimbot Shot Log",
-"The aimbot module picks the shot of a kill by time (Current). This log also checks the shot that really killed (Exact).\n\
-kill: one line when either check flags the kill. DISAGREE means only one of them did.\n\
-ShotOffset: commands between the two shots. Above 0, Current looked at a moment after the kill.\n\
-session: one line per player and map, with all the kills counted. Tank kills are not checked.\n\
-Skipped: kills without a bullet (fire, explosion, melee) and survivor deaths. ShotNotFound should stay near 0.\n");
+		lilac_log_telemetry_create(aimbot_shot_log_file, "Aimbot Shot Log",
+"kill: one line per kill with a sign of aimbot.\n\
+detection: counts towards a ban. vetoed: the connection was too bad to trust it.\n\
+not counted: Autoshoot, Jitter or Smooth-Converge alone, they count from the second kill in a row.\n\
+session: one line per player and map, with all the kills and hits.\n\
+hits (L4D2): 8 of the last 30 had the same sign. Only to study, nobody is detected for it.\n\
+target (L4D2): the first bullet that hit a new special infected. Only to study too. Jump: degrees of the TargetJump, -1.0 when the game of the player is too slow to tell. Steps: how much the angle changed in each command of the last half second. Off: how far it was from the target.\n\
+All of them look at the angles sent to the server. With silent aim and no spread the screen of the player does not move.\n\
+ShotReturn: only the shot had another angle (silent aim).\n\
+HoldReturn: the angle jumped when the attack started and when it ended (silent aim).\n\
+TargetJump: the angle jumped onto a new target in one step (normal aimbot).\n\
+AimShake: the angles went back and forth before the shot (no spread or silent aim).\n\
+In L4D2, Skipped: kills without a bullet, Tanks and survivors. ShotNotFound should stay near 0.\n");
 	}
 
 	if (icvar[CVAR_TELEMETRY] & TELEMETRY_SPEEDHACK)

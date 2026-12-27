@@ -91,7 +91,6 @@ public APLRes AskPluginLoad2(Handle hMyself, bool bLate, char[] sError, int err_
         /* Build the log path for the file in case the user has overridden sm_basepath. */
         BuildPath(Path_SM, log_file, sizeof(log_file), "logs/lilac.log");
         BuildPath(Path_SM, smooth_telemetry_log_file, sizeof(smooth_telemetry_log_file), "logs/lilac_smooth_telemetry.log");
-        BuildPath(Path_SM, angle_metric_log_file, sizeof(angle_metric_log_file), "logs/lilac_angle_metric.log");
         BuildPath(Path_SM, speedhack_shadow_log_file, sizeof(speedhack_shadow_log_file), "logs/lilac_speedhack_shadow.log");
         BuildPath(Path_SM, damage_clock_log_file, sizeof(damage_clock_log_file), "logs/lilac_damage_clock.log");
         BuildPath(Path_SM, aimbot_shot_log_file, sizeof(aimbot_shot_log_file), "logs/lilac_aimbot_shot.log");
@@ -113,6 +112,8 @@ public void OnPluginStart()
 
     if (g_bGame == Engine_Left4Dead2) {
         HookEvent("weapon_fire", event_weapon_fire, EventHookMode_Post);
+        HookEvent("player_hurt", event_bullet_hit, EventHookMode_Post);
+        HookEvent("infected_hurt", event_bullet_hit, EventHookMode_Post);
         HookEvent("player_hurt", event_player_hurt, EventHookMode_Post);
         HookEvent("player_hurt", event_player_hurt_survivor_dmg, EventHookMode_Post);
     }
@@ -295,6 +296,10 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
         /* Detect bhop. */
         if (icvar[CVAR_BHOP])
             lilac_bhop_check(client, buttons, lbuttons[client]);
+
+        /* Look at the bullets that hit. */
+        if (icvar[CVAR_AIMBOT])
+            lilac_aimbot_check_hits(client);
 
         /* Command numbers, for the speedhack check. */
         if (icvar[CVAR_SPEEDHACK])

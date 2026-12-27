@@ -151,6 +151,8 @@ char inf_dmg_class_name[9][] = {
 #define AIMBOT_BAN_MIN           5
 #define AIMBOT_BULLET_DMG        ((1 << 1) | (1 << 29)) /* DMG_BULLET, DMG_BUCKSHOT. */
 #define AIMBOT_MAX_TOTAL_DELTA   (180.0 * 2.5)
+#define AIMBOT_HITS_WINDOW       30 /* Last results kept for each sign, one bit each. */
+#define AIMBOT_HITS_LIMIT        8  /* Signs among them to write a line. */
 #define AIMBOT_FLAG_REPEAT       (1 << 0)
 #define AIMBOT_FLAG_AUTOSHOOT    (1 << 1)
 #define AIMBOT_FLAG_SNAP         (1 << 2)
@@ -196,9 +198,6 @@ char inf_dmg_class_name[9][] = {
 #define PLUGIN_DESC      "An opensource Anti-Cheat"
 #define PLUGIN_VERSION   "1.9.0"
 #define PLUGIN_URL       "https://github.com/Ferks-FK/sm-plugin-lilac"
-
-/* Set to 0 to remove all shadow-metric code from the build. */
-#define LILAC_ANGLE_METRIC_DEBUG 1
 
 // ============================================================
 // Server lag detection
@@ -292,7 +291,6 @@ char line_buffer[2048];
 char dateformat[512] = "%Y/%m/%d %H:%M:%S";
 char log_file[PLATFORM_MAX_PATH];
 char smooth_telemetry_log_file[PLATFORM_MAX_PATH];
-char angle_metric_log_file[PLATFORM_MAX_PATH];
 char speedhack_shadow_log_file[PLATFORM_MAX_PATH];
 char damage_clock_log_file[PLATFORM_MAX_PATH];
 char aimbot_shot_log_file[PLATFORM_MAX_PATH];
