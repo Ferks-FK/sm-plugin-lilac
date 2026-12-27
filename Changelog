@@ -1,3 +1,11 @@
+1.8.16
+- Speedhack: ban for a fake choke, a number no real connection can show (above 300% in L4D2, 500% in the other games), in 2 checks in a row.
+- Speedhack: every 3 seconds of commands a player creates beyond real time is one detection. lilac_speedhack detections in 10 minutes are a ban.
+- Speedhack: remove the commands per second rule and its choke gate. A bad connection could trigger it, and cheaters could hide from it.
+- Speedhack: the network veto no longer applies, the new checks don't depend on the connection.
+- Remove the tickbase correction and its log lines. It moved the clock of honest players ahead after a freeze.
+- Aimbot and Aimlock: the network veto ignores the loss and choke of a player with a fake choke. A choke between 100% and that limit now counts as a bad connection.
+
 1.8.13
 - ConVar: check all the ConVars of a player at once, every 5 seconds, instead of one at a time. A full check took 4 minutes and 20 seconds.
 - ConVar: mat_hdr_level, fov_desired and cl_fov are only checked in Left 4 Dead 2. In other games mat_hdr_level is a video option, and players with HDR off could be punished.

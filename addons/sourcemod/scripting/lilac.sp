@@ -307,9 +307,6 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
         /* Patch Backtracking. */
         if (icvar[CVAR_BACKTRACK_PATCH])
             tickcount = lilac_backtrack_patch(client, tickcount);
-
-        /* Clamp infected player tickbase to prevent burst-attack exploit. */
-        lilac_tickbase_fix(client);
     }
 
     lbuttons[client] = buttons;

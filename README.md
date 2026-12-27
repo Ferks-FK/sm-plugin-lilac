@@ -4,7 +4,7 @@ Little Anti-Cheat (Lilac) is a free and open source anti-cheat for Source games,
 It was originally developed by J_Tanzanite, and this repository is a maintained fork of the [SRCDSLAB fork](https://github.com/srcdslab/sm-plugin-lilac), with extra focus on Left 4 Dead 2 servers.\
 This Anti-Cheat is by no means perfect, and it is bypassable to some extent, but it should still be helpful in dealing with cheaters :)
 
-Current version: **1.8.13** (see the [`Changelog`](Changelog) for the release notes).
+Current version: **1.8.16** (see the [`Changelog`](Changelog) for the release notes).
 
 ### Current Cheat Detections:
  - Angle-Cheats (Basic Anti-Aims and Duckspeed).
@@ -27,8 +27,7 @@ Current version: **1.8.13** (see the [`Changelog`](Changelog) for the release no
  - Macro detection (Disabled by default).
  - Invalid name detection.
  - Invalid characters in chat patch (+ chat clear exploit fix).
- - Network veto: Aimbot, Aimlock and Speedhack detections are ignored while the player's ping, jitter, packet loss or choke make timing-based analysis unreliable.
- - Tickbase correction (players with a tickbase behind the server are clamped, players ahead of it are only logged). A player whose tickbase keeps growing past 5 seconds ahead is no longer ignored by the network veto, and an alert is sent to Discord when it reaches 10 seconds.
+ - Network veto: Aimbot and Aimlock detections are ignored while the player's ping, jitter, packet loss or choke make timing-based analysis unreliable.
  - Ghost-state protection (L4D2): infected players are not checked for Aimlock while they are in ghost state, as spawning/teleporting there faces a survivor and looks like an aimlock.
  - Detection warnings to admins in chat, translated to the language of each player.
  - Discord webhook reports for bans, kicks and suspected detections (Optional, disabled by default, needs the REST in Pawn extension).
@@ -66,10 +65,10 @@ All settings are ConVars. The ones you are most likely to change:
 | `lilac_bhop` | `5` | `0` = disabled, `3` = custom (unlocks `lilac_bhop_set`), `4` = low, `5` = medium, `6` = high. Negative values are log-only. |
 | `lilac_aimbot` | `5` | `0` = disabled, `1` = log only, `5` or more = ban on n'th detection. |
 | `lilac_aimlock` | `10` | `0` = disabled, `1` = log only, `5` or more = ban on n'th detection. |
-| `lilac_speedhack` | `3` | `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. |
+| `lilac_speedhack` | `3` | `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. A fake choke bans by itself (see the FAQ below). |
 | `lilac_infected_damage` | `3` | L4D2 only. `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. If a plugin changes the damage of an infected, set the limit of its class in `configs/lilac_infected_damage.cfg` (see the FAQ below). |
 | `lilac_survivor_damage` | `3` | L4D2 only. `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. If your server changes weapon damage, set the limits in `configs/lilac_survivor_damage.cfg` (see the FAQ below). |
-| `lilac_telemetry` | `0` | Measurement and debug logs, they never change a decision. Add the values: `1` = aimbot files, `2` = speedhack shadow log and extra detection fields, `4` = command bursts, `8` = survivor damage clock. `15` = all. |
+| `lilac_telemetry` | `0` | Measurement and debug logs, they never change a decision. Add the values: `1` = aimbot files, `2` = one speedhack line per player and map, `4` = command bursts, `8` = survivor damage clock. `15` = all. |
 | `lilac_convar` | `1` | `-1` = log only, `0` = disabled, `1` = kick, `2` = ban. |
 | `lilac_network_veto` | `1` | Ignore timing-based detections for players with a bad connection. |
 | `lilac_macro` | `0` | `-1` = log only, `0` = disabled, `1` = enabled. |
@@ -136,6 +135,12 @@ Macro detections are by default disabled, because most servers don't care about 
 A: Not quite.\
 The optional high ping kicker (which is disabled by default) in Lilac bans players for 3 minutes, after that, they can reconnect.\
 The reason for this is simple, if you only kicked high ping players, they could instantly reconnect.
+
+**Q: Can a bad connection get someone banned for Speedhack?**\
+A: It shouldn't. Ping, packet loss, or many commands arriving at once are never used as proof. The module looks at two things a connection can't cause:
+
+ - **Fake choke**: the client tells the server how many packets it held back, and some cheats lie about it to break the server's clock correction. Above 300% in L4D2 (500% in the other games) no real connection is possible, and two checks in a row are a ban.
+ - **Created time**: a bad connection delays or loses commands, but it never makes new ones. Lilac adds up the seconds of commands each player sent beyond real time, and every 3 seconds is one detection. Detections are forgotten after 10 minutes, and `lilac_speedhack` of them are a ban.
 
 **Q: What are the Infected damage and Survivor damage exploits? (L4D2 only)**\
 A: Some cheats let a player hit much faster than the game normally allows, dealing a huge amount of damage in a split second.\

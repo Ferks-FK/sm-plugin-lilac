@@ -144,13 +144,13 @@ void lilac_config_setup()
         "Ignore some cheat detections for players who have too much packet loss (bad connection to the server).",
         FCVAR_PROTECTED, true, 0.0, true, 1.0);
     hcvar[CVAR_NET_VETO] = new Convar("lilac_network_veto", "1",
-        "Veto Aimbot, Aimlock & Speedhack detections when the player's connection makes timing-based analysis unreliable (ping, jitter, packet loss or choke).",
+        "Veto Aimbot & Aimlock detections when the player's connection makes timing-based analysis unreliable (ping, jitter, packet loss or choke).",
         FCVAR_PROTECTED, true, 0.0, true, 1.0);
     hcvar[CVAR_DATABASE] = new Convar("lilac_database", "",
         "Database to log detections to.\nempty = don't log to database\ndatabase name = log to this database (MySQL & SQLite supported)",
         FCVAR_PROTECTED);
     hcvar[CVAR_SPEEDHACK] = new Convar("lilac_speedhack", "3",
-        "Detect Speedhack.\n0 = Disabled.\n1 = Log only.\n3 or more = ban on n'th detection (Minimum possible is 3).",
+        "Detect Speedhack.\n0 = Disabled.\n1 = Log only.\n3 or more = ban on n'th detection (Minimum possible is 3).\nA fake choke bans by itself.",
         FCVAR_PROTECTED, true, 0.0, false, 0.0);
     hcvar[CVAR_INFECTED_DMG] = new Convar("lilac_infected_damage", "3",
         "Detect infected damage exploit (L4D2 only).\n0 = Disabled.\n1 = Log only.\n3 or more = ban on n'th detection (Minimum possible is 3).\nIf a plugin changes the damage of an infected, set the limit of its class in addons/sourcemod/configs/lilac_infected_damage.cfg.",
@@ -159,7 +159,7 @@ void lilac_config_setup()
         "Detect survivor burst-damage exploit against the Tank (L4D2 only).\n0 = Disabled.\n1 = Log only.\n3 or more = ban on n'th detection (Minimum possible is 3).\nIf your server changes weapon damage, set the limit of each weapon in addons/sourcemod/configs/lilac_survivor_damage.cfg.",
         FCVAR_PROTECTED, true, 0.0, false, 0.0);
     hcvar[CVAR_TELEMETRY] = new Convar("lilac_telemetry", "0",
-        "Measurement and debug logs, they never change a decision.\n0 = Off.\n1 = Aimbot (smooth and angle metric files).\n2 = Speedhack (shadow file and extra detection fields).\n4 = Network (command bursts).\n8 = Survivor damage clock file.\nAdd the values to combine them (15 = all).",
+        "Measurement and debug logs, they never change a decision.\n0 = Off.\n1 = Aimbot (smooth and angle metric files).\n2 = Speedhack (one line per player and map).\n4 = Network (command bursts).\n8 = Survivor damage clock file.\nAdd the values to combine them (15 = all).",
         FCVAR_PROTECTED, true, 0.0, true, 15.0);
 
     for (int i = 0; i < CVAR_MAX; i++) {
