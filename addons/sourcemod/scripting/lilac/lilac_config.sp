@@ -159,7 +159,7 @@ void lilac_config_setup()
         "Detect survivor burst-damage exploit against the Tank (L4D2 only).\n0 = Disabled.\n1 = Log only.\n3 or more = ban on n'th detection (Minimum possible is 3).\nIf your server changes weapon damage, set the limit of each weapon in addons/sourcemod/configs/lilac_survivor_damage.cfg.",
         FCVAR_PROTECTED, true, 0.0, false, 0.0);
     hcvar[CVAR_TELEMETRY] = new Convar("lilac_telemetry", "0",
-        "Measurement and debug logs, they never change a decision.\n0 = Off.\n1 = Aimbot (smooth and angle metric files).\n2 = Speedhack (one line per player and map).\n4 = Network (command bursts).\n8 = Survivor damage clock file.\n16 = Bhop (perfect hops ratio in lilac.log).\nAdd the values to combine them (31 = all).",
+        "Measurement and debug logs, they never change a decision.\n0 = Off.\n1 = Aimbot (smooth and shot files).\n2 = Speedhack (one line per player and map).\n4 = Network (command bursts).\n8 = Survivor damage clock file.\n16 = Bhop (perfect hops ratio in lilac.log).\nAdd the values to combine them (31 = all).",
         FCVAR_PROTECTED, true, 0.0, true, 31.0);
 
     for (int i = 0; i < CVAR_MAX; i++) {
