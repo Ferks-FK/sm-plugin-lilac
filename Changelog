@@ -1,3 +1,9 @@
+1.8.15
+- Bhop: a streak that ends with a short jump (low ceiling) or lag is now checked. It was discarded, and up to 19 perfect hops were not seen.
+- Bhop: log the first detection too, and the number of key presses (Presses). Admin warnings, Discord and the database still start at the second one.
+- Bhop: up to 50 tick, a streak only counts when the key is down for up to 1.2 ticks per jump. Trained players could be banned there, their streaks now only go to the log.
+- Bhop: with lilac_telemetry 16, log the players with 16 perfect hops out of 20 and up to 2 key presses per hop. It never changes a decision.
+
 1.8.14
 - Simplify the code that writes the logs. The lines of lilac.log, detections and bans are unchanged.
 - Telemetry: the lines of the smooth and angle metric files start like the ones of the other logs (version, IP and MatchID).

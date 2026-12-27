@@ -16,16 +16,36 @@
 	along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+/* Up to this tickrate, a streak only counts with the key down for up to
+ * BHOP_KEY_TICKS per hop. */
+#define BHOP_KEY_TICKRATE     50
+#define BHOP_KEY_TICKS       1.2
+
+/* The ratio line: enough of the last hops were perfect, with few key presses. */
+#define BHOP_RATIO_HOPS       20
+#define BHOP_RATIO_PERFECT    16
+#define BHOP_RATIO_PRESSES     2 /* Per hop, on average. */
+#define BHOP_RATIO_GROUND      8 /* Ticks on the ground, more isn't a hop. */
+
 static int jump_ticks[MAXPLAYERS + 1];
+static int jump_presses[MAXPLAYERS + 1];
 static int perfect_bhops[MAXPLAYERS + 1];
 static int next_bhop[MAXPLAYERS + 1];
 static int detections[MAXPLAYERS + 1];
 static int air_ticks[MAXPLAYERS + 1];
 
+static int hop_air[MAXPLAYERS + 1];
+static int hop_ground[MAXPLAYERS + 1];
+static int hop_presses[MAXPLAYERS + 1];
+static int ratio_hops[MAXPLAYERS + 1];
+static int ratio_perfect[MAXPLAYERS + 1];
+static int ratio_presses[MAXPLAYERS + 1];
+
 static void bhop_reset(int client)
 {
 	/* -1 because the initial jump doesn't count. */
 	jump_ticks[client] = -1;
+	jump_presses[client] = -1;
 	perfect_bhops[client] = -1;
 	next_bhop[client] = GetGameTickCount();
 	air_ticks[client] = 0;
@@ -35,6 +55,18 @@ void lilac_bhop_reset_client(int client)
 {
 	bhop_reset(client);
 	detections[client] = 0;
+
+	hop_air[client] = 0;
+	hop_ground[client] = 0;
+	hop_presses[client] = 0;
+	bhop_ratio_reset(client);
+}
+
+static void bhop_ratio_reset(int client)
+{
+	ratio_hops[client] = 0;
+	ratio_perfect[client] = 0;
+	ratio_presses[client] = 0;
 }
 
 void lilac_bhop_check(int client, const int buttons, int last_buttons)
@@ -43,18 +75,25 @@ void lilac_bhop_check(int client, const int buttons, int last_buttons)
 	if (playerinfo_banned_flags[client][CHEAT_BHOP])
 		return;
 
+	bool pressed = (buttons & IN_JUMP) && !(last_buttons & IN_JUMP);
+	bool ground = (GetEntityFlags(client) & FL_ONGROUND) != 0;
+
 	if ((buttons & IN_JUMP))
 		jump_ticks[client]++;
 
-	int flags = GetEntityFlags(client);
+	if (pressed)
+		jump_presses[client]++;
+
+	if (icvar[CVAR_TELEMETRY] & TELEMETRY_BHOP)
+		bhop_ratio_check(client, pressed, ground);
 
 	/* Airborne: accumulate air time and stop, nothing to evaluate here. */
-	if (!(flags & FL_ONGROUND)) {
+	if (!ground) {
 		air_ticks[client]++;
 		return;
 	}
 
-	if ((buttons & IN_JUMP) && !(last_buttons & IN_JUMP)) {
+	if (pressed) {
 		if (GetGameTickCount() > next_bhop[client]) {
 			/* Real jumps spend time airborne. Guards against FL_ONGROUND
 			 * flickering on stairs, debris and geometry corners.
@@ -73,6 +112,8 @@ void lilac_bhop_check(int client, const int buttons, int last_buttons)
 			check_bhop_max(client);
 		}
 		else {
+			/* Short jump (low ceiling) or lag, the streak ends here. */
+			check_bhop_min(client);
 			bhop_reset(client);
 		}
 	}
@@ -82,6 +123,66 @@ void lilac_bhop_check(int client, const int buttons, int last_buttons)
 	}
 }
 
+/* Log only: sees the cheats that miss on purpose before the streak is long
+ * enough for check_bhop_min. */
+static void bhop_ratio_check(int client, bool pressed, bool ground)
+{
+	if (pressed)
+		hop_presses[client]++;
+
+	if (!ground) {
+		if (hop_ground[client]) {
+			hop_ground[client] = 0;
+			hop_air[client] = 0;
+		}
+
+		hop_air[client]++;
+		return;
+	}
+
+	hop_ground[client]++;
+
+	if (!pressed)
+		return;
+
+	int presses = hop_presses[client];
+	bool hop = hop_air[client] > bhop_settings[BHOP_INDEX_AIR]
+		&& hop_ground[client] <= BHOP_RATIO_GROUND;
+
+	hop_presses[client] = 0;
+	hop_air[client] = 0;
+
+	if (!hop)
+		return;
+
+	ratio_hops[client]++;
+	ratio_presses[client] += presses;
+
+	if (hop_ground[client] == 1)
+		ratio_perfect[client]++;
+
+	if (ratio_hops[client] < BHOP_RATIO_HOPS)
+		return;
+
+	if (ratio_perfect[client] >= BHOP_RATIO_PERFECT
+		&& ratio_presses[client] <= BHOP_RATIO_PRESSES * BHOP_RATIO_HOPS
+		&& icvar[CVAR_LOG]
+		&& lilac_forward_allow_cheat_detection(client, CHEAT_BHOP))
+		lilac_log_client(client, LOG_EXTRA_ALL,
+			"bhop ratio: %d of %d hops were perfect | Presses: %d. Log only, not a detection.",
+			ratio_perfect[client], ratio_hops[client], ratio_presses[client]);
+
+	bhop_ratio_reset(client);
+}
+
+/* On low tickrates trained players hit every hop, but they keep the key down
+ * longer than a cheat. */
+static bool bhop_human_key(int client)
+{
+	return tick_rate <= BHOP_KEY_TICKRATE
+		&& jump_ticks[client] > RoundToFloor(perfect_bhops[client] * BHOP_KEY_TICKS) + 1;
+}
+
 static void check_bhop_max(int client)
 {
 	/* Invalid max, disable max bhop bans. */
@@ -89,6 +190,10 @@ static void check_bhop_max(int client)
 		return;
 
 	if (perfect_bhops[client] < bhop_settings[BHOP_INDEX_MAX])
+		return;
+
+	/* check_bhop_min logs it when the streak ends. */
+	if (bhop_human_key(client))
 		return;
 
 	if (lilac_forward_allow_cheat_detection(client, CHEAT_BHOP) == false)
@@ -107,6 +212,15 @@ static void check_bhop_min(int client)
 
 	if (perfect_bhops[client] < bhop_settings[BHOP_INDEX_MIN])
 		return;
+
+	if (bhop_human_key(client)) {
+		if (icvar[CVAR_LOG] && lilac_forward_allow_cheat_detection(client, CHEAT_BHOP))
+			lilac_log_client(client, LOG_EXTRA_ALL,
+				"bhop streak: %d perfect hops, key held like a person | JumpTicks: %d | Presses: %d. Log only, not a detection.",
+				perfect_bhops[client], jump_ticks[client], jump_presses[client]);
+
+		return;
+	}
 
 	/* Jump ticks buffer is set and jump ticks is higher than max, ignore.
 	 * Scales with the streak length instead of a fixed ceiling — a fixed
@@ -129,8 +243,8 @@ static void lilac_detected_bhop(int client, bool force_log, bool banning)
 	++detections[client];
 
 	char sDetails[512];
-	Format(sDetails, sizeof(sDetails), "Detection: %d | Bhops: %d | JumpTicks: %d",
-	detections[client], perfect_bhops[client], jump_ticks[client]);
+	Format(sDetails, sizeof(sDetails), "Detection: %d | Bhops: %d | JumpTicks: %d | Presses: %d",
+	detections[client], perfect_bhops[client], jump_ticks[client], jump_presses[client]);
 
 	lilac_save_player_details(client, sDetails);
 	lilac_forward_client_cheat(client, CHEAT_BHOP);
@@ -140,9 +254,12 @@ static void lilac_detected_bhop(int client, bool force_log, bool banning)
 
 	bool reached_total = detections[client] >= bhop_settings[BHOP_INDEX_TOTAL];
 
-	/* Don't log the first detection, unless it's already going to ban —
-	 * otherwise Total=1 silently required a second detection before ever
-	 * banning, same as every other Total value. */
+	if (icvar[CVAR_LOG])
+		lilac_log_client(client, LOG_EXTRA_ALL,
+			"is suspected of using Bhop (%s).", sDetails);
+
+	/* The first detection only goes to the log, unless it's already going to
+	 * ban. */
 	if (detections[client] < 2 && !force_log && !reached_total)
 		return;
 
@@ -154,9 +271,6 @@ static void lilac_detected_bhop(int client, bool force_log, bool banning)
 		&& !reached_total)
 		lilac_warn_admins(client, CHEAT_BHOP, detections[client]);
 
-	if (icvar[CVAR_LOG])
-		lilac_log_client(client, LOG_EXTRA_ALL,
-			"is suspected of using Bhop (%s).", sDetails);
 	database_log(client, "bhop", detections[client], float(perfect_bhops[client]), float(jump_ticks[client]));
 
 	if (reached_total)

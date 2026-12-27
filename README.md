@@ -4,7 +4,7 @@ Little Anti-Cheat (Lilac) is a free and open source anti-cheat for Source games,
 It was originally developed by J_Tanzanite, and this repository is a maintained fork of the [SRCDSLAB fork](https://github.com/srcdslab/sm-plugin-lilac), with extra focus on Left 4 Dead 2 servers.\
 This Anti-Cheat is by no means perfect, and it is bypassable to some extent, but it should still be helpful in dealing with cheaters :)
 
-Current version: **1.8.14** (see the [`Changelog`](Changelog) for the release notes).
+Current version: **1.8.15** (see the [`Changelog`](Changelog) for the release notes).
 
 ### Current Cheat Detections:
  - Angle-Cheats (Basic Anti-Aims and Duckspeed).
@@ -63,13 +63,13 @@ All settings are ConVars. The ones you are most likely to change:
 | `lilac_enable` | `1` | Enable Lilac. |
 | `lilac_ban` | `1` | Ban cheaters. Set to `0` to test Lilac before fully trusting it with bans. |
 | `lilac_ban_length` | `0` | Ban length in minutes (`0` = forever). |
-| `lilac_bhop` | `5` | `0` = disabled, `3` = custom (unlocks `lilac_bhop_set`), `4` = low, `5` = medium, `6` = high. Negative values are log-only. |
+| `lilac_bhop` | `5` | `0` = disabled, `3` = custom (unlocks `lilac_bhop_set`), `4` = low, `5` = medium, `6` = high. Negative values are log-only. Up to 50 tick, a streak only counts when the key is down for about 1 tick per jump, like cheats do. The others only go to the log. |
 | `lilac_aimbot` | `5` | `0` = disabled, `1` = log only, `5` or more = ban on n'th detection. |
 | `lilac_aimlock` | `10` | `0` = disabled, `1` = log only, `5` or more = ban on n'th detection. |
 | `lilac_speedhack` | `3` | `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. |
 | `lilac_infected_damage` | `3` | L4D2 only. `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. If a plugin changes the damage of an infected, set the limit of its class in `configs/lilac_infected_damage.cfg` (see the FAQ below). |
 | `lilac_survivor_damage` | `3` | L4D2 only. `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. If your server changes weapon damage, set the limits in `configs/lilac_survivor_damage.cfg` (see the FAQ below). |
-| `lilac_telemetry` | `0` | Measurement and debug logs, they never change a decision. Add the values: `1` = aimbot files, `2` = speedhack shadow log and extra detection fields, `4` = command bursts, `8` = survivor damage clock. `15` = all. |
+| `lilac_telemetry` | `0` | Measurement and debug logs, they never change a decision. Add the values: `1` = aimbot files, `2` = speedhack shadow log and extra detection fields, `4` = command bursts, `8` = survivor damage clock, `16` = Bhop ratio (`bhop ratio:` lines in `lilac.log`; below 100 tick it also marks honest players). `31` = all. |
 | `lilac_convar` | `1` | `-1` = log only, `0` = disabled, `1` = kick, `2` = ban. |
 | `lilac_network_veto` | `1` | Ignore timing-based detections for players with a bad connection. |
 | `lilac_macro` | `0` | `-1` = log only, `0` = disabled, `1` = enabled. |

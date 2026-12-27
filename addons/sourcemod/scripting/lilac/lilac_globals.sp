@@ -79,6 +79,7 @@
 #define TELEMETRY_SPEEDHACK        (1 << 1)
 #define TELEMETRY_NETWORK          (1 << 2)
 #define TELEMETRY_DAMAGE           (1 << 3)
+#define TELEMETRY_BHOP             (1 << 4)
 
 /* What happened to the player, for Discord reports. */
 #define DISCORD_BANNED             0
@@ -217,7 +218,7 @@ char inf_dmg_class_name[9][] = {
 #define PLUGIN_NAME      "[Lilac] Little Anti-Cheat"
 #define PLUGIN_AUTHOR    "J_Tanzanite, Ferks-FK"
 #define PLUGIN_DESC      "An opensource Anti-Cheat"
-#define PLUGIN_VERSION   "1.8.14"
+#define PLUGIN_VERSION   "1.8.15"
 #define PLUGIN_URL       "https://github.com/Ferks-FK/sm-plugin-lilac"
 
 /* Set to 0 to remove all shadow-metric code from the build. */
