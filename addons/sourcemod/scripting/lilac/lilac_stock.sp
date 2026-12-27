@@ -405,9 +405,7 @@ Skipped: kills without a bullet (fire, explosion, melee) and survivor deaths. Sh
 
 	if (icvar[CVAR_TELEMETRY] & TELEMETRY_SPEEDHACK)
 		lilac_log_telemetry_create(speedhack_shadow_log_file, "Speedhack Shadow Log",
-"created: seconds of commands the client made beyond real time. A bad connection cannot do that. OVER LIMIT: 5 seconds or more.\n\
-history: the same line, written when the current rule flags a player. Run and Cmdnum: the last 20 seconds, oldest first.\n\
-session: one line per player and map, normal players included. Peak: most seconds created. Speed: 100 is normal.\n");
+"session: one line per player and map, normal players included. Peak: most seconds created. Speed: 100 is normal.\n");
 
 	if (icvar[CVAR_TELEMETRY] & TELEMETRY_DAMAGE)
 		lilac_log_telemetry_create(damage_clock_log_file, "Damage Clock Log",
@@ -700,8 +698,8 @@ float angle_delta_true(const float a1[3], const float a2[3])
 
 /* Legacy loss-only check. Kept for infected_damage, which checks raw damage
  * values — not distorted by latency or jitter, so the simpler loss-only
- * check is enough. Aimbot, aimlock and speedhack use lilac_network_vetoed()
- * instead, since a connection stall can distort all three. */
+ * check is enough. Aimbot and aimlock use lilac_network_vetoed() instead,
+ * since a connection stall can distort both. */
 bool skip_due_to_loss(int client, float threshold = 0.5, NetFlow flow = NetFlow_Both)
 {
 	if (icvar[CVAR_LOSS_FIX])
@@ -895,161 +893,4 @@ void lilac_server_lag_log_once()
 void lilac_server_lag_reset_log()
 {
     g_bServerLagLogged = false;
-}
-
-/* ===== Tickbase Fix (shared helper) =====
- * Clamps client tickbase when it deviates too far from the server tick.
- * Used by: speedhack module (grace period), infected_damage module (exploit prevention).
- *
- * Call lilac_tickbase_fix(client) from OnPlayerRunCmd or equivalent per-tick hook,
- * gated by CVAR_ENABLE plus at least one of the two consumers (CVAR_SPEEDHACK,
- * CVAR_INFECTED_DMG) — no point paying the clamp cost if neither cares. */
-
-void lilac_tickbase_fix_reset_client(int client)
-{
-    g_flTickbaseLastLog[client]      = 0.0;
-    g_flTickbaseAheadLastLog[client] = 0.0;
-    g_flTickbaseRunawayStart[client] = 0.0;
-    g_flTickbaseRunawayLast[client]  = 0.0;
-    g_flTickbaseRunawayBaseTime[client] = 0.0;
-    g_iTickbaseRunawayBase[client] = 0;
-    g_bTickbaseRunawayConfirmed[client] = false;
-    g_bTickbaseRunawayAlerted[client] = false;
-}
-
-void lilac_tickbase_fix(int client)
-{
-    if (!icvar[CVAR_SPEEDHACK] && !icvar[CVAR_INFECTED_DMG])
-        return;
-
-    if (!IsPlayerAlive(client))
-        return;
-
-    if (tick_rate <= 0)
-        return;
-
-    int serverTick = GetGameTickCount();
-    int diff       = serverTick - GetEntProp(client, Prop_Send, "m_nTickBase");
-    int clamp_threshold = tick_rate * TICKBASE_CLAMP_SECS;
-
-    /* Client tickbase is behind — backlog being built up. */
-    if (diff > clamp_threshold)
-    {
-        SetEntProp(client, Prop_Send, "m_nTickBase", serverTick);
-        lilac_tickbase_fix_log(client, diff);
-        return;
-    }
-
-    /* Ahead case: NOT clamped. Correcting it used to rubber-band legit
-     * low-FPS/stuttering players, so this is log-only for now. */
-    int ahead_threshold = tick_rate * TICKBASE_AHEAD_LOG_SECS;
-
-    if (-diff > ahead_threshold)
-        lilac_tickbase_fix_log_ahead(client, -diff);
-}
-
-static void lilac_tickbase_fix_log(int client, int magnitude)
-{
-    if (!icvar[CVAR_LOG] || magnitude <= tick_rate * TICKBASE_LOG_SECS)
-        return;
-
-    /* A fresh spawn naturally leaves a stale m_nTickBase behind (e.g. an
-     * infected that just finished its respawn/ghost wait) — this is not
-     * manipulation, so don't log it as such. The clamp above still applies. */
-    if (GetGameTime() - playerinfo_time_teleported[client] < 3.0)
-        return;
-
-    /* A server-wide stall can push every client's tickbase out of sync too,
-     * same root cause as the speedhack lag pause. Not manipulation either. */
-    if (lilac_server_is_lagging())
-        return;
-
-    float now = GetGameTime();
-    if (now - g_flTickbaseLastLog[client] < 5.0)
-        return;
-
-    g_flTickbaseLastLog[client] = now;
-    lilac_log_client(client, LOG_EXTRA_BAN,
-        "tickbase manipulation: %d ticks (%.1fs) behind. Clamped.", magnitude, float(magnitude) * GetTickInterval());
-}
-
-static bool lilac_tickbase_runaway_active(int client)
-{
-    return g_flTickbaseRunawayLast[client] > 0.0
-        && GetEngineTime() - g_flTickbaseRunawayLast[client] < TICKBASE_RUNAWAY_GRACE_SECS;
-}
-
-/* True while the client's tickbase is far ahead of the server and growing,
- * which is what the exploit does. A stable lead is not manipulation. */
-bool lilac_tickbase_runaway(int client)
-{
-    return g_bTickbaseRunawayConfirmed[client] && lilac_tickbase_runaway_active(client);
-}
-
-static void lilac_tickbase_runaway_mark(int client, int magnitude)
-{
-    float now = GetEngineTime();
-
-    /* Quiet for a while, so this is a new episode. */
-    if (!lilac_tickbase_runaway_active(client)) {
-        g_flTickbaseRunawayStart[client] = now;
-        g_flTickbaseRunawayBaseTime[client] = now;
-        g_iTickbaseRunawayBase[client] = magnitude;
-        g_bTickbaseRunawayConfirmed[client] = false;
-        g_bTickbaseRunawayAlerted[client] = false;
-    }
-
-    g_flTickbaseRunawayLast[client] = now;
-
-    if (!g_bTickbaseRunawayConfirmed[client]) {
-        if (magnitude >= g_iTickbaseRunawayBase[client] + tick_rate * TICKBASE_RUNAWAY_GROWTH_SECS) {
-            g_bTickbaseRunawayConfirmed[client] = true;
-        }
-        else if (now - g_flTickbaseRunawayBaseTime[client] > TICKBASE_RUNAWAY_GROWTH_WINDOW) {
-            /* Not growing fast enough, measure again from here. */
-            g_flTickbaseRunawayBaseTime[client] = now;
-            g_iTickbaseRunawayBase[client] = magnitude;
-        }
-    }
-
-    if (!g_bTickbaseRunawayConfirmed[client]
-        || g_bTickbaseRunawayAlerted[client]
-        || magnitude < tick_rate * TICKBASE_RUNAWAY_ALERT_SECS
-        || now - g_flTickbaseRunawayStart[client] < 1.0)
-        return;
-
-    g_bTickbaseRunawayAlerted[client] = true;
-
-    char sDetails[128];
-    FormatEx(sDetails, sizeof(sDetails), "Ahead: %d ticks (%.1fs) | Sustained: %.1fs",
-        magnitude, float(magnitude) * GetTickInterval(), now - g_flTickbaseRunawayStart[client]);
-
-    lilac_discord_report_details(client, DISCORD_CHEAT_TICKBASE, DISCORD_SUSPECT, sDetails);
-}
-
-/* Calibration-only. Can grow a detection counter/ban path once real data
- * shows where a stutter ends and sustained abuse begins. */
-static void lilac_tickbase_fix_log_ahead(int client, int magnitude)
-{
-    if (GetGameTime() - playerinfo_time_teleported[client] < 3.0)
-        return;
-
-    if (lilac_server_is_lagging())
-        return;
-
-    if (magnitude > tick_rate * TICKBASE_RUNAWAY_SECS
-        && GetEngineTime() >= g_fServerLagPauseUntil + TICKBASE_RUNAWAY_LAG_GRACE_SECS)
-        lilac_tickbase_runaway_mark(client, magnitude);
-
-    if (!icvar[CVAR_LOG])
-        return;
-
-    /* Real time: game time is the player's own clock here. */
-    float now = GetEngineTime();
-    if (now - g_flTickbaseAheadLastLog[client] < 5.0)
-        return;
-
-    g_flTickbaseAheadLastLog[client] = now;
-    lilac_log_client(client, LOG_EXTRA_BAN,
-        "tickbase manipulation: %d ticks (%.1fs) ahead. Not clamped (monitoring only).", magnitude, float(magnitude) * GetTickInterval());
 }

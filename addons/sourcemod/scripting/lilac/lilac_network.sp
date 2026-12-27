@@ -20,11 +20,9 @@
 	Network safety veto.
 
 	Used by aimbot and aimlock, whose analysis depends on the order and
-	timing of consecutive usercmds, and by speedhack — a burst caused by a
-	client-side stall (loss/choke/jitter) looks identical to a real command
-	flood, even though speedhack's own metric (cmds/sec) isn't timing-based
-	the way aimbot's is. Infected damage checks raw damage values instead,
-	which isn't distorted by latency or jitter, so it keeps using the
+	timing of consecutive usercmds. Speedhack doesn't use it: what it measures
+	can't come from a bad connection. Infected damage checks raw damage values,
+	which aren't distorted by latency or jitter, so it keeps using the
 	simpler skip_due_to_loss().
 */
 
@@ -235,11 +233,11 @@ void lilac_network_format(int client, char[] buffer, int maxlen)
 		lilac_network_get_invalid_count(client), burst);
 }
 
-/* High choke that a real connection can produce. Values above
- * NET_CHOKE_VALID_MAX are corrupted data, not a bad connection. */
-static bool lilac_network_choke_bad(float choke)
+/* True when the choke is higher than any real connection can show. */
+bool lilac_network_fake_choke(int client)
 {
-	return choke >= NET_MAX_CHOKE && choke <= NET_CHOKE_VALID_MAX;
+	return GetClientAvgChoke(client, NetFlow_Incoming)
+		> ((g_bGame == Engine_Left4Dead2) ? NET_FAKE_CHOKE_L4D2 : NET_FAKE_CHOKE);
 }
 
 /* True when the connection makes timing-based analysis unreliable. */
@@ -263,16 +261,16 @@ bool lilac_network_vetoed(int client)
 	if (lilac_network_get_max_ping(client) >= NET_MAX_PING)
 		return true;
 
-	/* Loss and choke of a player far ahead in tickbase are corrupted. */
-	if (lilac_tickbase_runaway(client))
+	/* A cheat made these numbers, they must not protect it. */
+	if (lilac_network_fake_choke(client))
 		return false;
 
 	if (GetClientAvgLoss(client, NetFlow_Incoming) >= NET_MAX_LOSS
 		|| GetClientAvgLoss(client, NetFlow_Outgoing) >= NET_MAX_LOSS)
 		return true;
 
-	if (lilac_network_choke_bad(GetClientAvgChoke(client, NetFlow_Incoming))
-		|| lilac_network_choke_bad(GetClientAvgChoke(client, NetFlow_Outgoing)))
+	if (GetClientAvgChoke(client, NetFlow_Incoming) >= NET_MAX_CHOKE
+		|| GetClientAvgChoke(client, NetFlow_Outgoing) >= NET_MAX_CHOKE)
 		return true;
 
 	return false;

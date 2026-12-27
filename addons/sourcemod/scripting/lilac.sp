@@ -307,9 +307,6 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
         /* Patch Backtracking. */
         if (icvar[CVAR_BACKTRACK_PATCH])
             tickcount = lilac_backtrack_patch(client, tickcount);
-
-        /* Clamp infected player tickbase to prevent burst-attack exploit. */
-        lilac_tickbase_fix(client);
     }
 
     lbuttons[client] = buttons;
@@ -374,8 +371,9 @@ public void OnGameFrame()
 
     if (engineNow - 1.0 >= g_fTPSWindowStart)
     {
+        /* By the real length: a stall makes the window longer than a second. */
+        g_iCurrentTPS      = RoundToNearest(float(g_iTicksThisSecond) / (engineNow - g_fTPSWindowStart));
         g_fTPSWindowStart  = engineNow;
-        g_iCurrentTPS      = g_iTicksThisSecond;
         g_iTicksThisSecond = 0;
 
         /* Seeding phase: gather an initial rolling baseline before tracking begins. */
@@ -384,7 +382,7 @@ public void OnGameFrame()
             /* Reject samples that are implausibly low — a sample far below the
              * nominal tickrate means the server was lagging DURING seeding,
              * which would poison the initial baseline. Discard and keep sampling. */
-            if (g_iCurrentTPS < RoundToFloor(float(g_iServerTickrate) * SERVER_LAG_CALIB_MIN_RATIO))
+            if (g_iCurrentTPS < RoundToFloor(float(g_iServerTickrate) * SERVER_LAG_TPS_LOW_MULT))
                 return;
 
             g_iTPSCalibSum += g_iCurrentTPS;

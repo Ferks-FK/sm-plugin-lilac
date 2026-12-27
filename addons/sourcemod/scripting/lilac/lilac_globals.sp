@@ -86,9 +86,6 @@
 #define DISCORD_KICKED             1
 #define DISCORD_SUSPECT            2
 
-/* Report type that isn't a Lilac cheat (kept after the real ones). */
-#define DISCORD_CHEAT_TICKBASE     CHEAT_MAX
-
 #define BHOP_INDEX_MIN     0
 #define BHOP_INDEX_JUMP    1
 #define BHOP_INDEX_MAX     2
@@ -162,7 +159,6 @@ char inf_dmg_class_name[9][] = {
 #define AIMBOT_FLAG_JITTER       (1 << 5) /* High pre-shot angle variance combined with an accurate shot. */
 
 #define SPEEDHACK_BAN_MIN    3
-#define SPEEDHACK_CMD_RATIO  1.9 /* Flag if cmds/sec > tickrate * this value. */
 
 /* Network safety veto. This is not a detector: it suppresses punishment when
  * the connection makes timing-based analysis unreliable. Aggregation is by
@@ -183,11 +179,11 @@ char inf_dmg_class_name[9][] = {
  * control, so a low threshold would let a cheater dodge detections by
  * lowering cl_cmdrate. Only extreme values veto. */
 #define NET_MAX_CHOKE    0.90
-/* Choke is a fraction from 0 to 1. A higher value is impossible on a real
- * connection: tickbase manipulation corrupts the netchan accounting and
- * inflates it to thousands of percent. Such a value is not evidence of a bad
- * connection, so it must not veto detections (the cheat would blind them). */
-#define NET_CHOKE_VALID_MAX  1.0
+/* A packet says how many were held before it, 255 at most, and the engine
+ * averages the last 128 (64 in older engines). A real connection can go over
+ * 100%, but never over 298% (497%). Above that the client is lying. */
+#define NET_FAKE_CHOKE_L4D2  3.0
+#define NET_FAKE_CHOKE       5.0
 
 #define STRFLAG_NEWLINE          (1 << 0) /* Carriage return or Newline. */
 #define STRFLAG_WIDE_CHAR_SPAM   (1 << 1) /* Lots of wide character spam. */
@@ -195,30 +191,10 @@ char inf_dmg_class_name[9][] = {
 #define DATABASE_BAN 0
 #define DATABASE_KICK -1
 
-#define TICKBASE_CLAMP_SECS   2
-#define TICKBASE_LOG_SECS    25
-
-/* Tickbase running ahead of the server, not behind. Log-only, see
- * lilac_tickbase_fix_log_ahead(). */
-#define TICKBASE_AHEAD_LOG_SECS  2
-
-/* A client this far ahead has corrupted loss/choke stats, so they must not
- * veto its detections. The Discord alert is for the extreme cases. */
-#define TICKBASE_RUNAWAY_SECS        5
-#define TICKBASE_RUNAWAY_ALERT_SECS  10
-#define TICKBASE_RUNAWAY_GRACE_SECS  60.0
-
-/* It also has to keep growing: a stable lead is a stutter or low FPS. */
-#define TICKBASE_RUNAWAY_GROWTH_SECS    2
-#define TICKBASE_RUNAWAY_GROWTH_WINDOW  10.0
-
-/* Right after a server stall the leads are not manipulation. */
-#define TICKBASE_RUNAWAY_LAG_GRACE_SECS 30.0
-
 #define PLUGIN_NAME      "[Lilac] Little Anti-Cheat"
 #define PLUGIN_AUTHOR    "J_Tanzanite, Ferks-FK"
 #define PLUGIN_DESC      "An opensource Anti-Cheat"
-#define PLUGIN_VERSION   "1.8.15"
+#define PLUGIN_VERSION   "1.9.0"
 #define PLUGIN_URL       "https://github.com/Ferks-FK/sm-plugin-lilac"
 
 /* Set to 0 to remove all shadow-metric code from the build. */
@@ -232,7 +208,6 @@ char inf_dmg_class_name[9][] = {
 #define SERVER_LAG_PAUSE_SECS       5.0
 #define SERVER_LAG_MAP_START_WAIT   15.0
 #define SERVER_LAG_CALIB_SAMPLES    15   // seconds of seeding before the rolling baseline goes live
-#define SERVER_LAG_CALIB_MIN_RATIO  0.5  // seed samples below nominal*this are rejected
 #define SERVER_LAG_BASELINE_ALPHA   0.05 // EWMA weight per healthy window (~20s to fully track a new sustained level)
 
 // TPS counting
@@ -257,16 +232,6 @@ bool  g_bServerLagLogged     = false;
 
 // Tracks whether the TPS window has been armed after the grace period.
 bool  g_bTPSWindowArmed      = false;
-
-// Tracks whether the server is currently in a lag pause state.
-float g_flTickbaseLastLog[MAXPLAYERS + 1];
-float g_flTickbaseAheadLastLog[MAXPLAYERS + 1];
-float g_flTickbaseRunawayStart[MAXPLAYERS + 1];
-float g_flTickbaseRunawayLast[MAXPLAYERS + 1];
-float g_flTickbaseRunawayBaseTime[MAXPLAYERS + 1];
-int   g_iTickbaseRunawayBase[MAXPLAYERS + 1];
-bool  g_bTickbaseRunawayConfirmed[MAXPLAYERS + 1];
-bool  g_bTickbaseRunawayAlerted[MAXPLAYERS + 1];
 
 /* Convars. */
 Convar hcvar[CVAR_MAX]; /* ConVar = built in SourceMod  |  Convar = kidfearless's convar_class */

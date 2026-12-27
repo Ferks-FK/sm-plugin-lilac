@@ -1,13 +1,19 @@
-1.8.15
+1.9.0
+- Speedhack: ban for a fake choke, a number no real connection can show (above 300% in L4D2, 500% in the other games), in 2 checks in a row.
+- Speedhack: every 3 seconds of commands a player creates beyond real time is one detection. lilac_speedhack detections in 10 minutes are a ban.
+- Speedhack: the worst ping of the player is added to that limit, and time the server itself ran ahead is not counted.
+- Speedhack: the server lag pause now notices every stall of half a second or more, and no longer stays on for the whole map when the map starts slow.
+- Speedhack: remove the commands per second rule and its choke gate. A bad connection could trigger it, and cheaters could hide from it.
+- Speedhack: the network veto no longer applies, the new checks don't depend on the connection.
+- Remove the tickbase correction and its log lines. It moved the clock of honest players ahead after a freeze.
+- Aimbot and Aimlock: the network veto ignores the loss and choke of a player with a fake choke. A choke between 100% and that limit now counts as a bad connection.
+- Speedhack: lilac_telemetry 2 writes only one line per player and map. The old shadow rule and the created: and history: lines are gone.
 - Bhop: a streak that ends with a short jump (low ceiling) or lag is now checked. It was discarded, and up to 19 perfect hops were not seen.
 - Bhop: log the first detection too, and the number of key presses (Presses). Admin warnings, Discord and the database still start at the second one.
 - Bhop: up to 50 tick, a streak only counts when the key is down for up to 1.2 ticks per jump. Trained players could be banned there, their streaks now only go to the log.
 - Bhop: with lilac_telemetry 16, log the players with 16 perfect hops out of 20 and up to 2 key presses per hop. It never changes a decision.
-
-1.8.14
 - Simplify the code that writes the logs. The lines of lilac.log, detections and bans are unchanged.
 - Telemetry: the lines of the smooth and angle metric files start like the ones of the other logs (version, IP and MatchID).
-- Speedhack: remove the old shadow rule (WOULD BAN and "not banned" lines) of lilac_telemetry 2. The time created (created:) replaced it.
 - Telemetry: lilac_log 0 also stops the smooth and angle metric files, like the others.
 - ConVar: ignore the answers that arrive after lilac_convar is turned off. They could add a ban that never happened to the database.
 
