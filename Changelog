@@ -16,7 +16,8 @@
 - Aimbot: the network veto no longer applies to Angle-Repeat, lost packets can't cause it. Its second check, a jump on the shot itself, is now an Aim-Snap and can still be vetoed.
 - Aimbot: the detection number in the log was one too low.
 - Aimbot: lilac_aimbot_shot.log (lilac_telemetry 1) now shows every kill with a sign and if it counted, in all games. lilac_angle_metric.log is gone.
-- Aimbot: in L4D2, study every bullet that hits, also on common infected and at any distance, to find silent aim, aim that jumps between targets and no spread, by the angles sent to the server. With lilac_telemetry 1 it writes to lilac_aimbot_shot.log, with one more line for each new special infected that is hit. It never changes a decision.
+- Aimbot: in L4D2, study every bullet that hits, also on common infected and at any distance, to find silent aim, aim that jumps between targets and no spread, by the angles sent to the server. With lilac_telemetry 1 it writes to lilac_aimbot_shot.log, with one more line for each new special infected that is hit. Only Shot-Return is a detection.
+- Aimbot: in L4D2, detect silent aim on every bullet that hits, not only on kills. 8 bullets of the last 30 shot at another angle, with the aim back right after, are one detection (Shot-Return). Below 60 tick it only goes to the log, a hand that shakes can look the same.
 - Aimlock: compare each aim with the place the target had on the player's screen at that moment, not where it is now. Locks on running targets were often missed, and an aim beside them could count.
 - Aimlock: only read the forced camera of the player in games that have it (L4D2). In CS:S and DoD:S it gave an error and stopped the module.
 - Aimlock: ignore infected in ghost state as targets (L4D2). They turned the check off for the survivors near them, and a turn that ended on one counted.
