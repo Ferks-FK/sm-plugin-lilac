@@ -56,7 +56,7 @@ jobs:
           name: ${{ runner.os }}
           path: artifacts
 
-      # PLUGIN_VERSION names the release. With a "-" (1.9.0-beta3) it is a pre-release.
+      # PLUGIN_VERSION names the release. Outside master, or with a "-" (1.9.0-beta3), it is a pre-release.
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,11 +70,8 @@ jobs:
           fi
 
           kind=--latest
-          if [[ "$version" == *-* ]]; then
+          if [[ "$version" == *-* || "$GITHUB_REF" != refs/heads/master ]]; then
             kind=--prerelease
-          elif [[ "$GITHUB_REF" != refs/heads/master ]]; then
-            echo "::error::Only master can publish $version. For a pre-release, use a version like $version-beta1."
-            exit 1
           fi
 
           if gh release view "$version" > /dev/null 2>&1; then
