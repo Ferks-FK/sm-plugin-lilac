@@ -1,3 +1,6 @@
+1.8.12.3
+- Fix the plugin not loading on servers without the REST in Pawn extension. Only the Discord reports need it.
+
 1.8.12.2
 - Survivor Damage: raise the limits of the pistol, magnum, SMGs, shotguns and chainsaw, honest players could go over them.
 - Survivor Damage: the melee limit follows the max health of the Tank.
