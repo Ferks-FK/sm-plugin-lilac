@@ -217,6 +217,10 @@ static bool convar_rule_check(int rule, const char[] text, char[] expected, int 
 
     FormatEx(expected, maxlen, "%.2f", low);
 
+    /* net_blockmsg also takes the name of a message, like svc_Print. */
+    if (StrContains(text, "_") != -1)
+        return false;
+
     /* Fractions like 0.05 are not exact. */
     return FloatAbs(value - low) < 0.0001;
 }

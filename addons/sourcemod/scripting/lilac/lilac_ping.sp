@@ -28,7 +28,6 @@ void lilac_ping_reset_client(int client)
 
 public Action timer_check_ping(Handle timer)
 {
-	static bool toggle = true;
 	char reason[128];
 	float ping;
 
@@ -43,10 +42,12 @@ public Action timer_check_ping(Handle timer)
 		if (GetClientTime(i) < 120.0)
 			continue;
 
-		ping = GetClientAvgLatency(i, NetFlow_Outgoing) * 1000.0;
+		/* Same as the scoreboard, with the default cl_cmdrate (30).
+		 * The real one is not used, a player could lower it to hide the ping. */
+		ping = (GetClientAvgLatency(i, NetFlow_Outgoing) - 1.5 * GetTickInterval() - 0.5 / 30.0) * 1000.0;
 
 		if (ping < float(icvar[CVAR_MAX_PING])) {
-			if (toggle && ping_high[i] > 0)
+			if (ping_high[i] > 0)
 				ping_high[i]--;
 
 			if (ping_high[i] < ping_warn[i] - 2 && ping_warn[i] > 0) {
@@ -58,12 +59,17 @@ public Action timer_check_ping(Handle timer)
 			continue;
 		}
 
-		if (++ping_high[i] >= icvar[CVAR_MAX_PING_SPEC] / 5
-			&& icvar[CVAR_MAX_PING_SPEC] >= 30) {
+		bool spec = ++ping_high[i] >= icvar[CVAR_MAX_PING_SPEC] / 5
+			&& icvar[CVAR_MAX_PING_SPEC] >= 30;
+
+		if (spec) {
 			ChangeClientTeam(i, 1); /* Move this player to spectators. */
 
 			ping_warn[i] = ping_high[i];
+		}
 
+		/* Everybody gets a warning after 50 seconds. */
+		if (spec || ping_high[i] == 10) {
 			PrintToChat(i, "[Lilac] %T", "ping_kick_warning", i,
 				100 - (ping_high[i] * 5),
 				ping, icvar[CVAR_MAX_PING]);
@@ -76,11 +82,10 @@ public Action timer_check_ping(Handle timer)
 		Format(reason, sizeof(reason), "[Lilac] %T", "tban_ping_high", i,
 			ping, icvar[CVAR_MAX_PING]);
 
-		/* Ban the client for three minutes to avoid instant reconnects. */
+		/* Ban the client for three minutes to avoid instant reconnects.
+		 * Not logged on purpose, players from far away would fill the log. */
 		BanClient(i, 3, BANFLAG_AUTHID, reason, reason, "lilac", 0);
 	}
-
-	toggle = !toggle;
 
 	return Plugin_Continue;
 }

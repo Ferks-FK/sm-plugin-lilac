@@ -22,6 +22,10 @@
 - Aimlock: ignore infected in ghost state as targets (L4D2). They turned the check off for the survivors near them, and a turn that ended on one counted.
 - Aimlock: the detection number in the log was one too low.
 - Aimlock: with lilac_telemetry 1, write one line per lock to lilac_aimbot_shot.log. Jumps between 10 and 20 degrees are only there, they don't count.
+- Ping: compare the limit with the ping of the scoreboard. It was stricter (up to 32 ms at 100 tick, 67 ms at 30 tick).
+- Ping: every good check now takes one point off. Only every second one did, and players with short spikes were banned.
+- Ping: warn the player in the chat after 50 seconds, also when lilac_max_ping_spec is off.
+- ConVar: detect net_blockmsg with the name of a message. Only a number was detected.
 - Simplify the code that writes the logs. The lines of lilac.log, detections and bans are unchanged.
 - Telemetry: the lines of the smooth file start like the ones of the other logs (version, IP and MatchID).
 - Telemetry: lilac_log 0 also stops the smooth file, like the others.
