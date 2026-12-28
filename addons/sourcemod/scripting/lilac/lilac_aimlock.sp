@@ -18,6 +18,10 @@
 
 static int aimlock_cursor = 1;
 
+/* Where the eyes of every player were in the last ticks. */
+static float eye_pos[MAXPLAYERS + 1][EYE_TICKS][3];
+static int eye_tick[MAXPLAYERS + 1][EYE_TICKS];
+
 static bool aimlock_skip_player(int client)
 {
 	if (!is_player_valid(client)
@@ -58,6 +62,7 @@ static bool aimlock_skip_target(int client, int target)
 		|| GetClientTeam(client) == GetClientTeam(target)
 		|| !IsPlayerAlive(target)
 		|| GetClientTeam(target) < 2 /* Target isn't in a valid team. */
+		|| lilac_player_is_ghost(target) /* Survivors can't see it. */
 		|| GetGameTime() - playerinfo_time_teleported[target] < 2.0); /* Teleported. */
 }
 
@@ -68,6 +73,9 @@ public Action timer_check_aimlock(Handle timer)
 
 	if (!icvar[CVAR_ENABLE] || !icvar[CVAR_AIMLOCK])
 		return Plugin_Continue;
+
+	/* The smaller jumps only go to the telemetry. */
+	float limit = (icvar[CVAR_TELEMETRY] & TELEMETRY_AIMBOT) ? AIMLOCK_STUDY_JUMP : AIMLOCK_JUMP;
 
 	/* Process up to 5 players per call and advance the cursor so the next
 	 * call continues from where this one stopped, covering all players
@@ -83,51 +91,47 @@ public Action timer_check_aimlock(Handle timer)
 			return Plugin_Continue;
 		}
 
-		if (aimlock_skip_player(client))
+		if (aimlock_skip_player(client) || !aimlock_has_jump(client, AIMLOCK_WINDOW, limit))
 			continue;
 
 		players_processed++;
 		GetClientEyePosition(client, pos);
 
-		bool detected = false;
-		bool process = true;
 		int hit_target = 0, hit_locked = 0;
 		float hit_dist = 0.0, hit_snap = 0.0, hit_tracked = 0.0;
+		float lag = aimlock_screen_lag(client);
 
-		for (int target = 1; process && target <= MaxClients; target++) {
+		for (int target = 1; target <= MaxClients; target++) {
 			if (aimlock_skip_target(client, target))
 				continue;
 
 			GetClientEyePosition(target, pos2);
+			float dist = GetVectorDistance(pos, pos2);
 
-			/* Too close to an enemy, don't report aimlock
-			 * detections and stop processing this player. */
-			if (GetVectorDistance(pos, pos2) < 300.0) {
-				detected = false;
-				process = false;
-				continue;
+			/* Too close to an enemy, don't report anything. */
+			if (dist < 300.0) {
+				hit_snap = 0.0;
+				break;
 			}
-
-			/* Player has already been detected of using aimlock,
-			 * don't check for aimlock again, only check
-			 * if the player is too close to other enemies. */
-			if (detected)
-				continue;
 
 			float snap, tracked;
 			int locked;
 
-			if (is_aimlocking(client, pos, pos2, snap, locked, tracked)) {
-				detected = true;
+			if (is_aimlocking(client, target, lag, limit, snap, locked, tracked) && snap > hit_snap) {
 				hit_target = target;
-				hit_dist = GetVectorDistance(pos, pos2);
+				hit_dist = dist;
 				hit_snap = snap;
 				hit_locked = locked;
 				hit_tracked = tracked;
 			}
 		}
 
-		if (detected)
+		if (hit_snap <= 0.0)
+			continue;
+
+		aimlock_log_lock(client, hit_target, hit_dist, hit_snap, hit_locked, hit_tracked);
+
+		if (hit_snap > AIMLOCK_JUMP)
 			lilac_detected_aimlock(client, hit_target, hit_dist, hit_snap, hit_locked, hit_tracked);
 	}
 
@@ -136,33 +140,109 @@ public Action timer_check_aimlock(Handle timer)
 	return Plugin_Continue;
 }
 
-static bool is_aimlocking(int client, float pos[3], float pos2[3], float &snap, int &locked, float &tracked)
+/* Called on every tick. */
+void lilac_aimlock_store_eyes()
 {
-	float ideal[3], lang[3], ang[3];
+	if (!icvar[CVAR_ENABLE] || !icvar[CVAR_AIMLOCK])
+		return;
+
+	int tick = GetGameTickCount();
+	int slot = tick % EYE_TICKS;
+
+	for (int client = 1; client <= MaxClients; client++) {
+		if (!is_player_valid(client) || !IsPlayerAlive(client))
+			continue;
+
+		GetClientEyePosition(client, eye_pos[client][slot]);
+		eye_tick[client][slot] = tick;
+	}
+}
+
+/* Where the eyes were at that time. False if it is not stored. */
+static bool aimlock_get_eyes(int client, float time, float pos[3])
+{
+	int tick = time_to_ticks(time);
+
+	/* The clock of a player can be a little ahead. */
+	if (tick >= GetGameTickCount())
+		tick = GetGameTickCount() - 1;
+
+	int slot = tick % EYE_TICKS;
+
+	if (tick < 1 || eye_tick[client][slot] != tick)
+		return false;
+
+	pos = eye_pos[client][slot];
+	return true;
+}
+
+/* How old the other players are on this player's screen. */
+static float aimlock_screen_lag(int client)
+{
+	return GetClientAvgLatency(client, NetFlow_Outgoing)
+		+ GetEntPropFloat(client, Prop_Data, "m_fLerpTime");
+}
+
+/* True if a single command turned the aim more than this many degrees. */
+static bool aimlock_has_jump(int client, float seconds, float degrees)
+{
+	float lastang[3], ang[3];
+	int ind = playerinfo_index[client];
+
+	for (int i = 0; i < time_to_ticks(seconds); i++) {
+		if (ind < 0)
+			ind += CMD_LENGTH;
+
+		get_player_log_angles(client, ind, false, ang);
+
+		if (i && angle_delta(lastang, ang) > degrees)
+			return true;
+
+		lastang = ang;
+		ind--;
+	}
+
+	return false;
+}
+
+/* Finds the biggest jump onto this target that stayed on it. */
+static bool is_aimlocking(int client, int target, float lag, float limit, float &snap, int &locked, float &tracked)
+{
+	float pos[3], pos2[3], ideal[3], lang[3], ang[3];
 	float laimdist, aimdist;
 	float path = 0.0;
 	int lock = 0;
 	int ind;
 
-	aim_at_point(pos, pos2, ideal);
+	snap = 0.0;
 
 	ind = playerinfo_index[client];
-	for (int i = 0; i < time_to_ticks(0.5 + 0.1); i++) {
+	for (int i = 0; i < time_to_ticks(AIMLOCK_WINDOW); i++) {
 		if (ind < 0)
 			ind += CMD_LENGTH;
 
+		float time = playerinfo_time_usercmd[client][ind];
+
 		/* Only process aimlock time. */
-		if (GetGameTime() - playerinfo_time_usercmd[client][ind] < 0.5 + 0.1) {
+		if (GetGameTime() - time < AIMLOCK_WINDOW) {
+			/* Compare with the place the target had on the player's
+			 * screen in this command, not where it is now. */
+			if (!aimlock_get_eyes(client, time, pos) || !aimlock_get_eyes(target, time - lag, pos2))
+				break;
+
+			aim_at_point(pos, pos2, ideal);
 			get_player_log_angles(client, ind, false, ang);
 			laimdist = angle_delta(ang, ideal);
 
 			if (i) {
+				float jump = angle_delta(ang, lang);
+
 				if (aimdist < 5.0) {
 					lock++;
 
 					/* Both ticks on target, add how much the aim moved. */
 					if (laimdist < 5.0)
-						path += angle_delta(ang, lang);
+						path += jump;
 				}
 				else {
 					lock = 0;
@@ -171,13 +251,13 @@ static bool is_aimlocking(int client, float pos[3], float pos2[3], float &snap, 
 
 				/* A frozen view (cutscene) has a lock but no tracking. */
 				if (aimdist < laimdist * 0.1
-					&& angle_delta(ang, lang) > 20.0
+					&& jump > limit
+					&& jump > snap
 					&& lock > time_to_ticks(0.1)
 					&& path >= AIMLOCK_MIN_TRACK_DEG) {
-					snap = angle_delta(ang, lang);
+					snap = jump;
 					locked = lock;
 					tracked = path;
-					return true;
 				}
 			}
 
@@ -188,7 +268,24 @@ static bool is_aimlocking(int client, float pos[3], float pos2[3], float &snap, 
 		ind--;
 	}
 
-	return false;
+	return snap > 0.0;
+}
+
+/* One line per lock, to study them. The same jump is seen by several checks. */
+static void aimlock_log_lock(int client, int target, float distance, float snap, int locked, float tracked)
+{
+	if (snap == playerinfo_aimlock_logged[client])
+		return;
+
+	playerinfo_aimlock_logged[client] = snap;
+
+	char sTeam[16], sLine[256];
+	lilac_team_name(GetClientTeam(target), sTeam, sizeof(sTeam));
+
+	FormatEx(sLine, sizeof(sLine),
+		"lock: Target: %s | Distance: %.0f | Jump: %.1f | Locked: %d ticks | Tracked: %.1f | Counted: %d | ServerTick: %d | DemoTick: %d",
+		sTeam, distance, snap, locked, tracked, snap > AIMLOCK_JUMP, GetGameTickCount(), lilac_demo_tick());
+	lilac_log_aimbot_shot(client, sLine);
 }
 
 static void lilac_detected_aimlock(int client, int target, float distance, float snap, int locked, float tracked)
@@ -224,7 +321,7 @@ static void lilac_detected_aimlock(int client, int target, float distance, float
 	CreateTimer(600.0, timer_decrement_aimlock, GetClientUserId(client), TIMER_FLAG_NO_MAPCHANGE);
 
 	char sDetails[512];
-	Format(sDetails, sizeof(sDetails), "Detection: %d", playerinfo_aimlock[client]);
+	Format(sDetails, sizeof(sDetails), "Detection: %d", playerinfo_aimlock[client] + 1);
 
 	lilac_save_player_details(client, sDetails);
 	lilac_forward_client_cheat(client, CHEAT_AIMLOCK);
@@ -275,32 +372,14 @@ static void lilac_detected_aimlock(int client, int target, float distance, float
 
 void lilac_aimlock_light_test(int client)
 {
-	int ind;
-	float lastang[3], ang[3];
-
 	/* Player recently teleported, spawned or taunted. Ignore. */
 	if (GetGameTime() - playerinfo_time_teleported[client] < 3.0)
 		return;
 
-	ind = playerinfo_index[client];
-	for (int i = 0; i < time_to_ticks(0.5); i++) {
-		if (ind < 0)
-			ind += CMD_LENGTH;
-
-		get_player_log_angles(client, ind, false, ang);
-
-		if (i) {
-			/* This player has a somewhat big delta,
-			 * test this player for aimlock for 200 seconds. */
-			if (angle_delta(lastang, ang) > 20.0) {
-				playerinfo_time_process_aimlock[client] = GetGameTime() + 200.0;
-				return;
-			}
-		}
-
-		lastang = ang;
-		ind--;
-	}
+	/* This player has a somewhat big delta,
+	 * test this player for aimlock for 200 seconds. */
+	if (aimlock_has_jump(client, 0.5, AIMLOCK_JUMP))
+		playerinfo_time_process_aimlock[client] = GetGameTime() + 200.0;
 }
 
 static bool lilac_is_player_in_aimlock_que(int client)

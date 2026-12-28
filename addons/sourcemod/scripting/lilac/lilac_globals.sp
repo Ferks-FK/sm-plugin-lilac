@@ -130,6 +130,10 @@
 #define GHOST_GRACE_SECS  2.0
 #define AIMLOCK_REPEAT_SECS  1.0
 #define AIMLOCK_MIN_TRACK_DEG  0.1
+#define AIMLOCK_WINDOW       0.6   /* Seconds of commands to look at. */
+#define AIMLOCK_JUMP         20.0  /* Degrees in one command that count. */
+#define AIMLOCK_STUDY_JUMP   10.0  /* Only for the telemetry. */
+#define EYE_TICKS            128
 
 #define INFECTED_DMG_BAN_MIN 3
 #define SURVIVOR_DMG_BAN_MIN 3
@@ -313,6 +317,7 @@ float playerinfo_time_camera_forced[MAXPLAYERS + 1];
 float playerinfo_time_ghost[MAXPLAYERS + 1];
 float playerinfo_time_aimlock[MAXPLAYERS + 1];
 float playerinfo_time_aimlock_hit[MAXPLAYERS + 1];
+float playerinfo_aimlock_logged[MAXPLAYERS + 1];
 float playerinfo_time_process_aimlock[MAXPLAYERS + 1];
 float playerinfo_angles[MAXPLAYERS + 1][CMD_LENGTH][3];
 float playerinfo_time_usercmd[MAXPLAYERS + 1][CMD_LENGTH];

@@ -341,6 +341,8 @@ public void OnGameFrame()
 {
     float engineNow = GetEngineTime();
 
+    lilac_aimlock_store_eyes();
+
     if (g_iServerTickrate == 0)
     {
         g_iServerTickrate   = RoundToNearest(1.0 / GetTickInterval());
