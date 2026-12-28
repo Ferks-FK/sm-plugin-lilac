@@ -41,63 +41,46 @@ jobs:
           name: ${{ runner.os }}
           path: /tmp/package
 
-  tag:
-    name: Tag
+  # A push to master, or the "Run workflow" button on any branch.
+  release:
+    name: Release
     needs: build
-    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - name: Delete existing "latest" release and tag
-        run: |
-          set -euo pipefail
-          gh release delete latest --cleanup-tag --yes || true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: rickstaa/action-create-tag@v1
-        with:
-          tag: latest
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-
-  release:
-    name: Release
-    needs: [build, tag]
-    if: |
-      always() &&
-      needs.build.result == 'success' &&
-      (needs.tag.result == 'success' || needs.tag.result == 'skipped') &&
-      (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    steps:
       - name: Download artifacts
         uses: actions/download-artifact@v8
         with:
           name: ${{ runner.os }}
           path: artifacts
 
-      - name: Versioning
-        run: |
-          set -euo pipefail
-          version="latest"
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
-            version="${GITHUB_REF_NAME}"
-          fi
-          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
-
-      - name: Package
-        run: |
-          set -euo pipefail
-          cd artifacts
-          tar -czf "../${{ github.event.repository.name }}-${{ env.RELEASE_VERSION }}.tar.gz" .
-          cd ..
-
+      # PLUGIN_VERSION names the release. With a "-" (1.9.0-beta3) it is a pre-release.
       - name: Release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: "*.tar.gz"
-          tag: ${{ env.RELEASE_VERSION }}
-          file_glob: true
-          overwrite: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^#define PLUGIN_VERSION +"([0-9][0-9A-Za-z.-]*)".*/\1/p' addons/sourcemod/scripting/lilac/lilac_globals.sp)
+          if [[ -z "$version" ]]; then
+            echo "::error::PLUGIN_VERSION not found."
+            exit 1
+          fi
+
+          kind=--latest
+          if [[ "$version" == *-* ]]; then
+            kind=--prerelease
+          elif [[ "$GITHUB_REF" != refs/heads/master ]]; then
+            echo "::error::Only master can publish $version. For a pre-release, use a version like $version-beta1."
+            exit 1
+          fi
+
+          if gh release view "$version" > /dev/null 2>&1; then
+            echo "::notice::$version is already published, nothing to do."
+            exit 0
+          fi
+
+          tar -czf "$NAME-$version.tar.gz" -C artifacts .
+          gh release create "$version" "$NAME-$version.tar.gz" --target "$GITHUB_SHA" --title "$version" --notes "" "$kind"
