@@ -111,7 +111,7 @@ spcomp -i include -o ../plugins/lilac.smx lilac.sp
 
 ### CI/CD Pipeline
 - **Triggers**: Push, PR, manual dispatch
-- **Process**: Build → Package → Release (on tags/master)
+- **Process**: Build → Package → Release (on master when PLUGIN_VERSION is new, or by hand for a pre-release)
 - **Artifacts**: Compiled .smx files + translations packaged
 
 ## Database & Performance
