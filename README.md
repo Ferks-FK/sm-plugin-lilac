@@ -7,7 +7,7 @@ This Anti-Cheat is by no means perfect, and it is bypassable to some extent, but
 Current version: **1.9.0** (see the [`Changelog`](Changelog) for the release notes).
 
 ### Current Cheat Detections:
- - Angle-Cheats (Basic Anti-Aims and Duckspeed).
+ - [CS:S, DoD:S] Angle-Cheats (Basic Anti-Aims and Duckspeed).
  - Chat-Clear (When cheaters clear the chat).
  - Basic Invalid ConVar Detector (Checks if clients have sv_cheats turned on and such, with support for exact, range, minimum and maximum values).
  - BunnyHop (Bhop), with Low/Medium/High/Custom presets that adapt to the server tickrate.

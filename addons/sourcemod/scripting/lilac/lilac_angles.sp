@@ -22,20 +22,18 @@ void lilac_angles_check(int client, float angles[3])
         return;
 
     if (!are_angles_finite(angles)
-        || (FloatAbs(angles[0]) > max_angles[0] && max_angles[0])
-        || (FloatAbs(angles[2]) > max_angles[2] && max_angles[2]))
+        || FloatAbs(angles[0]) > max_angles[0]
+        || FloatAbs(angles[2]) > max_angles[2])
         lilac_detected_angles(client, angles);
 }
 
 void lilac_angles_patch(float angles[3])
 {
 	/* Patch Pitch. */
-	if (max_angles[0] != 0.0) {
-		if (angles[0] > max_angles[0])
-			angles[0] = max_angles[0];
-		else if (angles[0] < (max_angles[0] * -1.0))
-			angles[0] = (max_angles[0] * -1.0);
-	}
+	if (angles[0] > max_angles[0])
+		angles[0] = max_angles[0];
+	else if (angles[0] < (max_angles[0] * -1.0))
+		angles[0] = (max_angles[0] * -1.0);
 
 	/* Patch roll. */
 	angles[2] = 0.0;

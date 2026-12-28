@@ -78,7 +78,7 @@ void lilac_config_setup()
         "Alert admins in chat about potential cheaters.",
         FCVAR_PROTECTED, true, 0.0, true, 1.0);
     hcvar[CVAR_ANGLES] = new Convar("lilac_angles", "1",
-        "Detect Angle-Cheats (Basic Anti-Aim, Legit Anti-Backstab and Duckspeed).\n-1 = Log only.\n0 = Disabled.\n1 = Enabled.",
+        "Detect Angle-Cheats (Basic Anti-Aim, Legit Anti-Backstab and Duckspeed) (CS:S and DoD:S only).\n-1 = Log only.\n0 = Disabled.\n1 = Enabled.",
         FCVAR_PROTECTED, true, -1.0, true, 1.0);
     hcvar[CVAR_PATCH_ANGLES] = new Convar("lilac_angles_patch", "1",
         "Patch Angle-Cheats (Basic Anti-Aim, Legit Anti-Backstab and Duckspeed).",

@@ -21,6 +21,7 @@
 - Telemetry: the lines of the smooth file start like the ones of the other logs (version, IP and MatchID).
 - Telemetry: lilac_log 0 also stops the smooth file, like the others.
 - ConVar: ignore the answers that arrive after lilac_convar is turned off. They could add a ban that never happened to the database.
+- Angles: in L4D and L4D2, the patch no longer makes a Smoker that holds somebody look at the floor. The same angles could also look like an Aimlock.
 
 1.8.13
 - ConVar: check all the ConVars of a player at once, every 5 seconds, instead of one at a time. A full check took 4 minutes and 20 seconds.
