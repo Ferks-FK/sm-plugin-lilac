@@ -265,6 +265,10 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
         get_player_log_angles(client, 0, true, angles);
     }
 
+    /* In L4D, a Smoker that holds somebody can send 0 to 390, 378 is 18. */
+    if (angles[0] > 180.0 && (g_bGame == Engine_Left4Dead || g_bGame == Engine_Left4Dead2))
+        angles[0] -= 360.0;
+
     lilac_network_burst_cmd(client);
 
     /* Increment the index. */
