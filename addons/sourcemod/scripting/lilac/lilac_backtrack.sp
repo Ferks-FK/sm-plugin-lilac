@@ -17,13 +17,11 @@
 */
 
 static int prev_tickcount[MAXPLAYERS + 1];
-static int diff_tickcount[MAXPLAYERS + 1];
 static float time_timeout[MAXPLAYERS + 1];
 
 void lilac_backtrack_reset_client(int client)
 {
 	prev_tickcount[client] = 0;
-	diff_tickcount[client] = 0;
 	time_timeout[client] = 0.0;
 }
 
@@ -54,16 +52,9 @@ int lilac_backtrack_patch(int client, int tickcount)
 
 static int lilac_lock_tickcount(int client)
 {
-	int ping, tick;
-
-	ping = RoundToNearest(GetClientAvgLatency(client, NetFlow_Outgoing) / GetTickInterval());
-	tick = diff_tickcount[client] + (GetGameTickCount() - ping);
-
-	/* Never return higher than server tickcount.
-	 * Other than that, lock the tickcount to the player's
-	 * previous value for the durration of the patch.
-	 * This patch method shouldn't affect legit laggy players as much. */
-	return ((tick > GetGameTickCount()) ? GetGameTickCount() : tick);
+	/* The tick that fits the ping. Not the player's previous one, it is wrong
+	 * after a freeze or lost packets, when the game corrects their clock. */
+	return GetGameTickCount() - RoundToNearest(GetClientAvgLatency(client, NetFlow_Outgoing) / GetTickInterval());
 }
 
 static bool lilac_valid_tickcount(int client, int tickcount)
@@ -75,15 +66,6 @@ static void lilac_set_client_in_backtrack_timeout(int client)
 {
 	/* Set the player in backtrack timeout for 1.1 seconds. */
 	time_timeout[client] = GetGameTime() + 1.1;
-
-	/* Lock value. */
-	diff_tickcount[client] = (prev_tickcount[client] - (GetGameTickCount() - RoundToNearest(GetClientAvgLatency(client, NetFlow_Outgoing) / GetTickInterval()))) + 1;
-
-	/* Clamp the value due to floating point errors and network variability. */
-	if (diff_tickcount[client] > time_to_ticks(0.2) - 3)
-		diff_tickcount[client] = time_to_ticks(0.2) - 3;
-	else if (diff_tickcount[client] < ((time_to_ticks(0.2) * -1) + 3))
-		diff_tickcount[client] = (time_to_ticks(0.2) * -1) + 3;
 }
 
 static bool lilac_is_player_in_backtrack_timeout(int client)

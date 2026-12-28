@@ -26,6 +26,7 @@
 - Ping: every good check now takes one point off. Only every second one did, and players with short spikes were banned.
 - Ping: warn the player in the chat after 50 seconds, also when lilac_max_ping_spec is off.
 - ConVar: detect net_blockmsg with the name of a message. Only a number was detected.
+- Backtrack patch: use the tick that fits the ping. After a freeze or lost packets, the shots of honest players were checked up to 170 ms too far back for 1.1 seconds.
 - Simplify the code that writes the logs. The lines of lilac.log, detections and bans are unchanged.
 - Telemetry: the lines of the smooth file start like the ones of the other logs (version, IP and MatchID).
 - Telemetry: lilac_log 0 also stops the smooth file, like the others.
