@@ -17,6 +17,7 @@
 - Aimbot: the detection number in the log was one too low.
 - Aimbot: lilac_aimbot_shot.log (lilac_telemetry 1) now shows every kill with a sign and if it counted, in all games. lilac_angle_metric.log is gone.
 - Aimbot: in L4D2, study every bullet that hits, also on common infected and at any distance, to find silent aim, aim that jumps between targets and no spread, by the angles sent to the server. With lilac_telemetry 1 it writes to lilac_aimbot_shot.log, with one more line for each new special infected that is hit. It never changes a decision.
+- Backtrack patch: use the tick that fits the ping. After a freeze or lost packets, the shots of honest players were checked up to 170 ms too far back for 1.1 seconds.
 - Simplify the code that writes the logs. The lines of lilac.log, detections and bans are unchanged.
 - Telemetry: the lines of the smooth file start like the ones of the other logs (version, IP and MatchID).
 - Telemetry: lilac_log 0 also stops the smooth file, like the others.
