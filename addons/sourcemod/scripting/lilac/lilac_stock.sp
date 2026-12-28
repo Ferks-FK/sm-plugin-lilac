@@ -98,6 +98,7 @@ void lilac_reset_client(int client)
     playerinfo_time_ghost[client] = 0.0;
     playerinfo_time_aimlock[client] = 0.0;
     playerinfo_time_aimlock_hit[client] = -10.0;
+    playerinfo_aimlock_logged[client] = 0.0;
     playerinfo_time_process_aimlock[client] = 0.0;
     Format(playerinfo_detected[client], sizeof(playerinfo_detected[]), "");
 
@@ -390,6 +391,7 @@ ShotReturn: only the shot had another angle (silent aim).\n\
 HoldReturn: the angle jumped when the attack started and when it ended (silent aim).\n\
 TargetJump: the angle jumped onto a new target in one step (normal aimbot).\n\
 AimShake: the angles went back and forth before the shot (no spread or silent aim).\n\
+lock: the angle jumped onto an enemy in one step and stayed on it. Counted 1: above 20 degrees, the Aimlock module counts it.\n\
 In L4D2, Skipped: kills without a bullet, Tanks and survivors. ShotNotFound should stay near 0.\n");
 	}
 
@@ -765,7 +767,9 @@ bool is_player_valid(int client)
  * frozen in a way that would otherwise look identical to a real aimlock. */
 bool lilac_camera_forced_external(int client)
 {
-	return GetEntPropFloat(client, Prop_Send, "m_TimeForceExternalView") > GetGameTime();
+	/* Only L4D2 has it. */
+	return HasEntProp(client, Prop_Send, "m_TimeForceExternalView")
+		&& GetEntPropFloat(client, Prop_Send, "m_TimeForceExternalView") > GetGameTime();
 }
 
 /* Readable team name, for reports. */
