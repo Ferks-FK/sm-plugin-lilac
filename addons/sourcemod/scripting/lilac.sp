@@ -88,6 +88,23 @@ public APLRes AskPluginLoad2(Handle hMyself, bool bLate, char[] sError, int err_
         MarkNativeAsOptional("SourceTV_IsRecording");
         MarkNativeAsOptional("SourceTV_GetRecordingTick");
 
+        /* REST in Pawn, only the Discord reports need it. */
+        MarkNativeAsOptional("JSON.ToString");
+        MarkNativeAsOptional("JSONObject.JSONObject");
+        MarkNativeAsOptional("JSONObject.FromString");
+        MarkNativeAsOptional("JSONObject.Set");
+        MarkNativeAsOptional("JSONObject.SetBool");
+        MarkNativeAsOptional("JSONObject.SetInt");
+        MarkNativeAsOptional("JSONObject.SetString");
+        MarkNativeAsOptional("JSONArray.JSONArray");
+        MarkNativeAsOptional("JSONArray.Push");
+        MarkNativeAsOptional("JSONArray.PushString");
+        MarkNativeAsOptional("HTTPRequest.HTTPRequest");
+        MarkNativeAsOptional("HTTPRequest.Timeout.set");
+        MarkNativeAsOptional("HTTPRequest.Post");
+        MarkNativeAsOptional("HTTPResponse.Status.get");
+        MarkNativeAsOptional("HTTPResponse.GetHeader");
+
         /* Build the log path for the file in case the user has overridden sm_basepath. */
         BuildPath(Path_SM, log_file, sizeof(log_file), "logs/lilac.log");
         BuildPath(Path_SM, smooth_telemetry_log_file, sizeof(smooth_telemetry_log_file), "logs/lilac_smooth_telemetry.log");

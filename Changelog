@@ -38,6 +38,9 @@
 - ConVar: mat_hdr_level, fov_desired and cl_fov are only checked in Left 4 Dead 2. In other games mat_hdr_level is a video option, and players with HDR off could be punished.
 - ConVar: check 25 more ConVars in Left 4 Dead 2 (fog, bloom, exposure, flashlight and debug drawing). All of them are protected by sv_cheats.
 
+1.8.12.3
+- Fix the plugin not loading on servers without the REST in Pawn extension. Only the Discord reports need it.
+
 1.8.12.2
 - Survivor Damage: raise the limits of the pistol, magnum, SMGs, shotguns and chainsaw, honest players could go over them.
 - Survivor Damage: the melee limit follows the max health of the Tank.
