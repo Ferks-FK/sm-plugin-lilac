@@ -163,7 +163,7 @@ char inf_dmg_class_name[9][] = {
 #define AIMBOT_FLAG_SNAP2        (1 << 3)
 #define AIMBOT_FLAG_SMOOTH       (1 << 4) /* Monotonic convergence: counters AimStep-style evasion. */
 #define AIMBOT_FLAG_JITTER       (1 << 5) /* High pre-shot angle variance combined with an accurate shot. */
-#define AIMBOT_FLAG_SHOT_RETURN  (1 << 6) /* Silent aim, on the bullets that hit. */
+#define AIMBOT_FLAG_SHOT_RETURN  (1 << 6) /* Silent aim or no spread, on the bullets that hit. */
 
 #define SPEEDHACK_BAN_MIN    3
 

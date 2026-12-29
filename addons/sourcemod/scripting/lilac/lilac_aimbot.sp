@@ -47,9 +47,10 @@ static int aimbot_stats[MAXPLAYERS + 1][AIMSTAT_MAX];
 
 /* Signs taken on every bullet that hits. Only ShotReturn is a detection, the
  * others go to the log.
- * The angles are the ones in the commands, silent aim never moves the screen. */
+ * The angles are the ones in the commands, silent aim and no
+ * spread never move the screen. */
 enum {
-	AIMHIT_SHOT,   /* Silent: only the command of the shot has another angle. */
+	AIMHIT_SHOT,   /* Silent or no spread: only the command of the shot has another angle. */
 	AIMHIT_HOLD,   /* Silent: the angle jumps when the attack starts and when it ends. */
 	AIMHIT_TARGET, /* Normal: the angle jumps onto a new target, on the screen too. */
 	AIMHIT_SHAKE,  /* No spread or silent: the angles go back and forth. */

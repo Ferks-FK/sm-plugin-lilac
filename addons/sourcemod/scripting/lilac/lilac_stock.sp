@@ -387,7 +387,7 @@ session: one line per player and map, with all the kills and hits.\n\
 hits (L4D2): 8 of the last 30 had the same sign. From 60 tick, ShotReturn is a detection (Shot-Return), the others are only to study.\n\
 target (L4D2): the first bullet that hit a new special infected. Only to study too. Jump: degrees of the TargetJump, -1.0 when the game of the player is too slow to tell. Steps: how much the angle changed in each command of the last half second. Off: how far it was from the target.\n\
 All of them look at the angles sent to the server. With silent aim and no spread the screen of the player does not move.\n\
-ShotReturn: only the shot had another angle (silent aim).\n\
+ShotReturn: only the shot had another angle (silent aim or no spread).\n\
 HoldReturn: the angle jumped when the attack started and when it ended (silent aim).\n\
 TargetJump: the angle jumped onto a new target in one step (normal aimbot).\n\
 AimShake: the angles went back and forth before the shot (no spread or silent aim).\n\
