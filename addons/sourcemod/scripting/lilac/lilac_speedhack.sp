@@ -287,6 +287,10 @@ static void lilac_speedhack_report_created(int client, float secs)
 
 static void lilac_speedhack_detected(int client, const char[] details, float value, bool proof)
 {
+    /* Both checks can fire in the same second, ban only once. */
+    if (playerinfo_banned_flags[client][CHEAT_SPEEDHACK])
+        return;
+
     if (lilac_forward_allow_cheat_detection(client, CHEAT_SPEEDHACK) == false)
         return;
 
