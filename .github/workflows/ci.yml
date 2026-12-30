@@ -82,5 +82,9 @@ jobs:
             exit 0
           fi
 
+          # The Changelog of this version, then the pull requests since the last stable release.
+          notes=$(tr -d '\r' < Changelog | awk -v v="${version%%-*}" '$0 == v {on = 1; next} /^[0-9]/ {on = 0} on')
+          last=$(gh release view --json tagName --jq .tagName)
+
           tar -czf "$NAME-$version.tar.gz" -C artifacts .
-          gh release create "$version" "$NAME-$version.tar.gz" --target "$GITHUB_SHA" --title "$version" --notes "" "$kind"
+          gh release create "$version" "$NAME-$version.tar.gz" --target "$GITHUB_SHA" --title "$version" --notes "$notes" --generate-notes --notes-start-tag "$last" "$kind"
