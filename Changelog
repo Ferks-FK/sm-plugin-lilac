@@ -1,3 +1,8 @@
+1.8.14
+- Aimlock: fix an error in Left 4 Dead, CS:S and DoD:S that filled the error log and stopped the module. It had not worked there since 1.8.3.
+- Aimlock: ignore infected in ghost state in Left 4 Dead too, not only in Left 4 Dead 2.
+- Aimlock: ignore every player in an emote or dance. Only survivors of Left 4 Dead 2 were ignored.
+
 1.8.13
 - ConVar: check all the ConVars of a player at once, every 5 seconds, instead of one at a time. A full check took 4 minutes and 20 seconds.
 - ConVar: mat_hdr_level, fov_desired and cl_fov are only checked in Left 4 Dead 2. In other games mat_hdr_level is a video option, and players with HDR off could be punished.
