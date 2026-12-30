@@ -22,8 +22,7 @@
 - Aimbot: in L4D2, detect no spread that turns the aim in every command, not only in the shot. 8 bullets of the last 30 with an aim that goes back and forth before the shot are one detection (Aim-Shake).
 - Aimbot: in L4D2, detect aimbots that limit their steps to a few degrees and leave the target right after the shot. 8 new special infected of the last 30 are one detection (Shot-Leave), only with a good connection.
 - Aimlock: compare each aim with the place the target had on the player's screen at that moment, not where it is now. Locks on running targets were often missed, and an aim beside them could count.
-- Aimlock: only read the forced camera of the player in games that have it (L4D2). In CS:S and DoD:S it gave an error and stopped the module.
-- Aimlock: ignore infected in ghost state as targets (L4D2). They turned the check off for the survivors near them, and a turn that ended on one counted.
+- Aimlock: ignore infected in ghost state as targets (L4D and L4D2). They turned the check off for the survivors near them, and a turn that ended on one counted.
 - Aimlock: the detection number in the log was one too low.
 - Aimlock: with lilac_telemetry 1, write one line per lock to lilac_aimbot_shot.log. Jumps between 10 and 20 degrees are only there, they don't count.
 - Ping: compare the limit with the ping of the scoreboard. It was stricter (up to 32 ms at 100 tick, 67 ms at 30 tick).
@@ -36,6 +35,11 @@
 - Telemetry: lilac_log 0 also stops the smooth file, like the others.
 - ConVar: ignore the answers that arrive after lilac_convar is turned off. They could add a ban that never happened to the database.
 - Angles: in L4D and L4D2, the patch no longer makes a Smoker that holds somebody look at the floor. The same angles could also look like an Aimlock.
+
+1.8.14
+- Aimlock: fix an error in Left 4 Dead, CS:S and DoD:S that filled the error log and stopped the module. It had not worked there since 1.8.3.
+- Aimlock: ignore infected in ghost state in Left 4 Dead too, not only in Left 4 Dead 2.
+- Aimlock: ignore every player in an emote or dance. Only survivors of Left 4 Dead 2 were ignored.
 
 1.8.13
 - ConVar: check all the ConVars of a player at once, every 5 seconds, instead of one at a time. A full check took 4 minutes and 20 seconds.

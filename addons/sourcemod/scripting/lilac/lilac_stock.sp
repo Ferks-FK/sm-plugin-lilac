@@ -769,6 +769,12 @@ bool is_player_valid(int client)
  * frozen in a way that would otherwise look identical to a real aimlock. */
 bool lilac_camera_forced_external(int client)
 {
+	/* L4D1 has no such view, and infected in L4D2 ignore it. Emotes use the death
+	 * camera there, the game never uses it on a living player. */
+	if ((g_bGame == Engine_Left4Dead2 || g_bGame == Engine_Left4Dead)
+		&& GetEntProp(client, Prop_Send, "m_iObserverMode") == 1)
+		return true;
+
 	/* Only L4D2 has it. */
 	return HasEntProp(client, Prop_Send, "m_TimeForceExternalView")
 		&& GetEntPropFloat(client, Prop_Send, "m_TimeForceExternalView") > GetGameTime();
@@ -787,10 +793,10 @@ void lilac_team_name(int team, char[] buffer, int maxlen)
 		FormatEx(buffer, maxlen, "Team %d", team);
 }
 
-/* True while an L4D2 infected is in ghost state (m_isGhost). */
+/* True while an L4D or L4D2 infected is in ghost state (m_isGhost). */
 bool lilac_player_is_ghost(int client)
 {
-	return g_bGame == Engine_Left4Dead2
+	return (g_bGame == Engine_Left4Dead2 || g_bGame == Engine_Left4Dead)
 		&& GetClientTeam(client) == 3
 		&& GetEntProp(client, Prop_Send, "m_isGhost") != 0;
 }
