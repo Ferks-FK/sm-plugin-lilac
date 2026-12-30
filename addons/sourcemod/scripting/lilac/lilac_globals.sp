@@ -108,7 +108,6 @@
 #define MACRO_ARRAY       2
 
 #define ACTION_SHOT   1
-#define ACTION_FIRED  2 /* weapon_fire, a shot really left. */
 
 #define QUERY_MAX_FAILURES   24
 #define QUERY_TIMEOUT        30
@@ -158,8 +157,6 @@ char inf_dmg_class_name[9][] = {
 #define AIMBOT_MAX_TOTAL_DELTA   (180.0 * 2.5)
 #define AIMBOT_HITS_WINDOW       30 /* Last results kept for each sign, one bit each. */
 #define AIMBOT_HITS_LIMIT        8  /* Signs among them to write a line, and for a detection. */
-#define AIMBOT_LEAVES_LIMIT      5  /* The same for ShotLeave, it only looks at new targets. */
-#define AIMBOT_LOW_TICKRATE      60 /* Below it, a hand that shakes can look like silent aim or no spread. */
 #define AIMBOT_FLAG_REPEAT       (1 << 0)
 #define AIMBOT_FLAG_AUTOSHOOT    (1 << 1)
 #define AIMBOT_FLAG_SNAP         (1 << 2)

@@ -384,7 +384,7 @@ Bypass-Telemetry fields: N | CV | Jerk | TotalDelta | FinalDist | PreConverge | 
 detection: counts towards a ban. vetoed: the connection was too bad to trust it.\n\
 not counted: Autoshoot, Jitter or Smooth-Converge alone, they count from the second kill in a row.\n\
 session: one line per player and map, with all the kills and hits.\n\
-hits (L4D2): 8 of the last 30 had the same sign, or 5 for ShotLeave. ShotReturn (Shot-Return), ShotLeave (Shot-Leave) and, from 60 tick, AimShake (Aim-Shake) are detections, the others are only to study.\n\
+hits (L4D2): 8 of the last 30 had the same sign. ShotReturn (Shot-Return), AimShake (Aim-Shake) and ShotLeave (Shot-Leave) are detections, the others are only to study.\n\
 target (L4D2): the first bullet that hit a new special infected. Only to study too. Jump: degrees of the TargetJump, -1.0 when the game of the player is too slow to tell. Steps: how much the angle changed in each command of the last half second. Off: how far it was from the target.\n\
 All of them look at the angles sent to the server. With silent aim and no spread the screen of the player does not move.\n\
 ShotReturn: only the shot had another angle (silent aim or no spread).\n\

@@ -105,7 +105,6 @@ public void event_weapon_fire(Event event, const char[] name, bool dontBroadcast
 
 	aimbot_fire_index[client] = playerinfo_index[client];
 	aimbot_fire_tick[client] = GetGameTickCount();
-	playerinfo_actions[client][playerinfo_index[client]] |= ACTION_FIRED;
 }
 
 /* player_hurt and infected_hurt. */
@@ -178,8 +177,8 @@ void lilac_aimbot_check_hits(int client)
 		aimhit_index[client] = -1;
 
 		if (!moved) {
-			aimbot_add_hit(client, AIMHIT_SHOT, aimbot_hit_returns(client, before, 1)
-				|| aimbot_hit_returns(client, before, 2));
+			aimbot_add_hit(client, AIMHIT_SHOT, aimbot_shot_returns(client, before, 1)
+				|| aimbot_shot_returns(client, before, 2));
 			aimbot_add_hit(client, AIMHIT_SHAKE, aimbot_shakes(client, before));
 		}
 
@@ -256,42 +255,6 @@ static bool aimbot_shot_returns(int client, int shot, int around)
 	}
 
 	return back < 10.0 && away > 0.5 && away > back * 5.0;
-}
-
-/* With few ticks a hand that shakes comes back in one command too, but it also
- * moves between the shots. */
-static bool aimbot_hit_returns(int client, int shot, int around)
-{
-	return aimbot_shot_returns(client, shot, around)
-		&& (tick_rate >= AIMBOT_LOW_TICKRATE || aimbot_calm_before(client, shot, around));
-}
-
-/* The last six commands without a shot moved little, next to the jump of this
- * shot. */
-static bool aimbot_calm_before(int client, int shot, int around)
-{
-	float limit = 0.0;
-	int previous = -1;
-	int count = 0;
-
-	for (int i = around; i < 20; i++) {
-		int ind = wrap_index(shot - i);
-
-		if (playerinfo_actions[client][ind] & ACTION_FIRED)
-			continue;
-
-		if (previous == -1)
-			limit = angle_delta_true(playerinfo_angles[client][ind], playerinfo_angles[client][shot]) * 0.25;
-		else if (angle_delta_true(playerinfo_angles[client][ind], playerinfo_angles[client][previous]) > limit)
-			return false;
-
-		previous = ind;
-
-		if (++count == 6)
-			return true;
-	}
-
-	return false;
 }
 
 /* The aim didn't move in this command and the four before it. */
@@ -465,7 +428,7 @@ static void aimbot_add_hit(int client, int sign, bool found)
 	for (int bits = aimhit_last[client][sign]; bits; bits &= bits - 1)
 		count++;
 
-	if (count < (sign == AIMHIT_LEAVE ? AIMBOT_LEAVES_LIMIT : AIMBOT_HITS_LIMIT))
+	if (count < AIMBOT_HITS_LIMIT)
 		return;
 
 	aimhit_last[client][sign] = 0;
@@ -480,9 +443,8 @@ static void aimbot_add_hit(int client, int sign, bool found)
 	lilac_log_aimbot_shot(client, sMessage);
 
 	/* No veto: lost packets can't make the aim come back, and ShotLeave was
-	 * not taken with a bad connection. With few ticks a hand that shakes
-	 * looks like AimShake, it only goes to the log. */
-	if (aimhit_flags[sign] && (tick_rate >= AIMBOT_LOW_TICKRATE || sign != AIMHIT_SHAKE))
+	 * not taken with a bad connection. */
+	if (aimhit_flags[sign])
 		lilac_detected_aimbot(client, 0.0, 0.0, aimhit_flags[sign], false);
 }
 
@@ -795,6 +757,20 @@ static void aimbot_check_shot(int client, int shotindex,
         /* Calculated once here — used by both smooth block and bypass telemetry below. */
         float final_dist = angle_delta(playerinfo_angles[client][shotindex], ideal);
         result.final_dist = final_dist;
+
+        /* The aim can also jump in the command of the shot. A hand already
+         * moves in the command before it. */
+        ind = wrap_index(shotindex - 1);
+        aimdist = angle_delta(playerinfo_angles[client][ind], ideal);
+        tdelta = angle_delta(playerinfo_angles[client][ind], playerinfo_angles[client][shotindex]);
+
+        if (aimbot_step(client, ind) < tdelta * 0.5) {
+            if (final_dist < aimdist * 0.2 && tdelta > 10.0)
+                detected |= AIMBOT_FLAG_SNAP;
+
+            if (final_dist < aimdist * 0.1 && tdelta > 5.0)
+                detected |= AIMBOT_FLAG_SNAP2;
+        }
 
         /* Smooth aimbot mathematical validation. */
         if (sm_n >= 5 && sm_jerk_count >= 3 && sm_total_delta >= min_total_delta) {
