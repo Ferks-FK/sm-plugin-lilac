@@ -45,8 +45,8 @@ enum {
 };
 static int aimbot_stats[MAXPLAYERS + 1][AIMSTAT_MAX];
 
-/* Signs taken on every bullet that hits. Only ShotReturn is a detection, the
- * others go to the log.
+/* Signs taken on every bullet that hits. The ones with a flag in aimhit_flags
+ * are detections, the others only go to the log.
  * The angles are the ones in the commands, silent aim and no
  * spread never move the screen. */
 enum {
@@ -59,6 +59,7 @@ enum {
 	AIMHIT_MAX
 };
 static const char aimhit_names[AIMHIT_MAX][] = {"ShotReturn", "HoldReturn", "TargetJump", "AimShake", "ShotJump", "ShotLeave"};
+static const int aimhit_flags[AIMHIT_MAX] = {AIMBOT_FLAG_SHOT_RETURN, 0, 0, AIMBOT_FLAG_AIM_SHAKE, 0, AIMBOT_FLAG_SHOT_LEAVE};
 static int aimhit_last[MAXPLAYERS + 1][AIMHIT_MAX];  /* Last results, one bit each. */
 static int aimhit_total[MAXPLAYERS + 1][AIMHIT_MAX]; /* Per map, for the session line. */
 static int aimhit_signs[MAXPLAYERS + 1][AIMHIT_MAX];
@@ -104,6 +105,7 @@ public void event_weapon_fire(Event event, const char[] name, bool dontBroadcast
 
 	aimbot_fire_index[client] = playerinfo_index[client];
 	aimbot_fire_tick[client] = GetGameTickCount();
+	playerinfo_actions[client][playerinfo_index[client]] |= ACTION_FIRED;
 }
 
 /* player_hurt and infected_hurt. */
@@ -164,35 +166,39 @@ void lilac_aimbot_check_hits(int client)
 	/* The game can turn the view of a player by itself. */
 	bool moved = GetGameTime() - playerinfo_time_teleported[client] < 1.0;
 
+	/* Lost packets can fake a jump, but not an aim that comes back. */
+	bool trusted = !moved && !lilac_network_vetoed(client);
+
+	bool new_target = hit && trusted && aimhit_new_target[client];
+
+	/* Not for common infected, the limits come from players. */
+	bool new_player = new_target && aimhit_target[client] <= MaxClients;
+
 	if (hit) {
 		aimhit_index[client] = -1;
 
-		if (!moved)
-			aimbot_add_hit(client, AIMHIT_SHOT, aimbot_shot_returns(client, before, 1)
-				|| aimbot_shot_returns(client, before, 2));
+		if (!moved) {
+			aimbot_add_hit(client, AIMHIT_SHOT, aimbot_hit_returns(client, before, 1)
+				|| aimbot_hit_returns(client, before, 2));
+			aimbot_add_hit(client, AIMHIT_SHAKE, aimbot_shakes(client, before));
+		}
+
+		if (new_player)
+			aimbot_add_hit(client, AIMHIT_LEAVE, aimbot_shot_leaves(client, before));
 	}
 
 	/* The other signs are only for the log. */
 	if (!(icvar[CVAR_TELEMETRY] & TELEMETRY_AIMBOT))
 		return;
 
-	if (hit && !moved)
-		aimbot_add_hit(client, AIMHIT_SHAKE, aimbot_shakes(client, before));
-
-	/* Lost packets can fake a jump, but not an aim that comes back. */
-	bool trusted = !moved && !lilac_network_vetoed(client);
-
-	if (hit && aimhit_new_target[client] && trusted) {
+	if (new_target) {
 		float jump = aimbot_target_jump(client, before);
 
 		if (jump >= 0.0)
 			aimbot_add_hit(client, AIMHIT_TARGET, jump > 0.0);
 
-		/* Not for common infected, the limits come from players. */
-		if (aimhit_target[client] <= MaxClients) {
+		if (new_player)
 			aimbot_add_hit(client, AIMHIT_JUMP, aimbot_shot_jumps(client, before));
-			aimbot_add_hit(client, AIMHIT_LEAVE, aimbot_shot_leaves(client, before));
-		}
 
 		aimbot_log_target(client, before, jump);
 	}
@@ -252,6 +258,42 @@ static bool aimbot_shot_returns(int client, int shot, int around)
 	return back < 10.0 && away > 0.5 && away > back * 5.0;
 }
 
+/* With few ticks a hand that shakes comes back in one command too, but it also
+ * moves between the shots. */
+static bool aimbot_hit_returns(int client, int shot, int around)
+{
+	return aimbot_shot_returns(client, shot, around)
+		&& (tick_rate >= AIMBOT_LOW_TICKRATE || aimbot_calm_before(client, shot, around));
+}
+
+/* The last six commands without a shot moved little, next to the jump of this
+ * shot. */
+static bool aimbot_calm_before(int client, int shot, int around)
+{
+	float limit = 0.0;
+	int previous = -1;
+	int count = 0;
+
+	for (int i = around; i < 20; i++) {
+		int ind = wrap_index(shot - i);
+
+		if (playerinfo_actions[client][ind] & ACTION_FIRED)
+			continue;
+
+		if (previous == -1)
+			limit = angle_delta_true(playerinfo_angles[client][ind], playerinfo_angles[client][shot]) * 0.25;
+		else if (angle_delta_true(playerinfo_angles[client][ind], playerinfo_angles[client][previous]) > limit)
+			return false;
+
+		previous = ind;
+
+		if (++count == 6)
+			return true;
+	}
+
+	return false;
+}
+
 /* The aim didn't move in this command and the four before it. */
 static bool aimbot_is_still(int client, int ind)
 {
@@ -273,10 +315,14 @@ static bool aimbot_shot_jumps(int client, int shot)
 }
 
 /* A still aim makes a short turn, shoots, and leaves in the next command.
- * Cheats with a limit of degrees per command do this. */
+ * Cheats with a limit of degrees per command do this. With no spread the aim
+ * also moves a little in the shot. */
 static bool aimbot_shot_leaves(int client, int shot)
 {
-	if (aimbot_step(client, shot) > 0.1 || aimbot_step(client, wrap_index(shot + 1)) < 2.0)
+	float step = aimbot_step(client, shot);
+	float away = aimbot_step(client, wrap_index(shot + 1));
+
+	if (step > 2.0 || away < 2.0 || away < step * 2.0)
 		return false;
 
 	float turned = 0.0;
@@ -419,7 +465,7 @@ static void aimbot_add_hit(int client, int sign, bool found)
 	for (int bits = aimhit_last[client][sign]; bits; bits &= bits - 1)
 		count++;
 
-	if (count < AIMBOT_HITS_LIMIT)
+	if (count < (sign == AIMHIT_LEAVE ? AIMBOT_LEAVES_LIMIT : AIMBOT_HITS_LIMIT))
 		return;
 
 	aimhit_last[client][sign] = 0;
@@ -433,10 +479,11 @@ static void aimbot_add_hit(int client, int sign, bool found)
 
 	lilac_log_aimbot_shot(client, sMessage);
 
-	/* No veto: lost packets can't make the aim come back. Below 60 tick, a
-	 * hand that shakes can do it between two commands. */
-	if (sign == AIMHIT_SHOT && tick_rate >= 60)
-		lilac_detected_aimbot(client, 0.0, 0.0, AIMBOT_FLAG_SHOT_RETURN, false);
+	/* No veto: lost packets can't make the aim come back, and ShotLeave was
+	 * not taken with a bad connection. With few ticks a hand that shakes
+	 * looks like AimShake, it only goes to the log. */
+	if (aimhit_flags[sign] && (tick_rate >= AIMBOT_LOW_TICKRATE || sign != AIMHIT_SHAKE))
+		lilac_detected_aimbot(client, 0.0, 0.0, aimhit_flags[sign], false);
 }
 
 int lilac_aimbot_get_client_detections(int client)
@@ -892,7 +939,7 @@ static void aimbot_log_kill(int client, AimCheck check, bool net_vetoed, float d
 
 static void aimbot_flag_names(int flags, float td, char[] buffer, int maxlen)
 {
-    FormatEx(buffer, maxlen, "%s%s%s%s%s%s%s%s",
+    FormatEx(buffer, maxlen, "%s%s%s%s%s%s%s%s%s%s",
             ((flags & AIMBOT_FLAG_SNAP)      ? " Aim-Snap"        : ""),
             ((flags & AIMBOT_FLAG_SNAP2)     ? " Aim-Snap2"       : ""),
             ((flags & AIMBOT_FLAG_AUTOSHOOT) ? " Autoshoot"       : ""),
@@ -900,6 +947,8 @@ static void aimbot_flag_names(int flags, float td, char[] buffer, int maxlen)
             ((flags & AIMBOT_FLAG_SMOOTH)    ? " Smooth-Converge" : ""),
             ((flags & AIMBOT_FLAG_JITTER)    ? " Jitter"          : ""),
             ((flags & AIMBOT_FLAG_SHOT_RETURN) ? " Shot-Return"   : ""),
+            ((flags & AIMBOT_FLAG_AIM_SHAKE)   ? " Aim-Shake"     : ""),
+            ((flags & AIMBOT_FLAG_SHOT_LEAVE)  ? " Shot-Leave"    : ""),
             ((td > AIMBOT_MAX_TOTAL_DELTA)   ? " Total-Delta"     : ""));
 }
 

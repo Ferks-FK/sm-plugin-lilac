@@ -108,6 +108,7 @@
 #define MACRO_ARRAY       2
 
 #define ACTION_SHOT   1
+#define ACTION_FIRED  2 /* weapon_fire, a shot really left. */
 
 #define QUERY_MAX_FAILURES   24
 #define QUERY_TIMEOUT        30
@@ -156,7 +157,9 @@ char inf_dmg_class_name[9][] = {
 #define AIMBOT_BULLET_DMG        ((1 << 1) | (1 << 29)) /* DMG_BULLET, DMG_BUCKSHOT. */
 #define AIMBOT_MAX_TOTAL_DELTA   (180.0 * 2.5)
 #define AIMBOT_HITS_WINDOW       30 /* Last results kept for each sign, one bit each. */
-#define AIMBOT_HITS_LIMIT        8  /* Signs among them to write a line, and a detection for ShotReturn. */
+#define AIMBOT_HITS_LIMIT        8  /* Signs among them to write a line, and for a detection. */
+#define AIMBOT_LEAVES_LIMIT      5  /* The same for ShotLeave, it only looks at new targets. */
+#define AIMBOT_LOW_TICKRATE      60 /* Below it, a hand that shakes can look like silent aim or no spread. */
 #define AIMBOT_FLAG_REPEAT       (1 << 0)
 #define AIMBOT_FLAG_AUTOSHOOT    (1 << 1)
 #define AIMBOT_FLAG_SNAP         (1 << 2)
@@ -164,6 +167,8 @@ char inf_dmg_class_name[9][] = {
 #define AIMBOT_FLAG_SMOOTH       (1 << 4) /* Monotonic convergence: counters AimStep-style evasion. */
 #define AIMBOT_FLAG_JITTER       (1 << 5) /* High pre-shot angle variance combined with an accurate shot. */
 #define AIMBOT_FLAG_SHOT_RETURN  (1 << 6) /* Silent aim or no spread, on the bullets that hit. */
+#define AIMBOT_FLAG_AIM_SHAKE    (1 << 7) /* No spread or silent aim, on the bullets that hit. */
+#define AIMBOT_FLAG_SHOT_LEAVE   (1 << 8) /* Aimbot that limits its steps, on new targets. */
 
 #define SPEEDHACK_BAN_MIN    3
 

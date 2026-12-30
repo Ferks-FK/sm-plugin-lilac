@@ -27,7 +27,7 @@ Current version: **1.9.0** (see the [`Changelog`](Changelog) for the release not
  - Macro detection (Disabled by default).
  - Invalid name detection.
  - Invalid characters in chat patch (+ chat clear exploit fix).
- - Network veto: Aimbot and Aimlock detections are ignored while the player's ping, jitter, packet loss or choke make timing-based analysis unreliable.
+ - Network veto: Aimbot and Aimlock detections are ignored while the player's ping, jitter, packet loss or choke make timing-based analysis unreliable. Angle-Repeat, Shot-Return and Aim-Shake still count, a bad connection can't cause them.
  - Ghost-state protection (L4D2): infected players are not checked for Aimlock while they are in ghost state, as spawning/teleporting there faces a survivor and looks like an aimlock.
  - Detection warnings to admins in chat, translated to the language of each player.
  - Discord webhook reports for bans, kicks and suspected detections (Optional, disabled by default, needs the REST in Pawn extension).
