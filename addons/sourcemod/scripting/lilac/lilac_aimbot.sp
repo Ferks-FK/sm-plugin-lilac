@@ -299,8 +299,9 @@ static bool aimbot_shot_leaves(int client, int shot)
 	return turned >= 0.5 && aimbot_is_still(client, ind);
 }
 
-/* The angles sent to the server turn back in almost every command, faster than
- * any hand. No spread and silent aim do this, the screen doesn't move. */
+/* The angles sent to the server turn back in almost every command. No spread
+ * and silent aim do this, the screen doesn't move. No hand is that fast at 100
+ * tick, but at 30 tick one that shakes 8 times a second can look the same. */
 static bool aimbot_shakes(int client, int shot)
 {
 	float walked = 0.0;
@@ -763,6 +764,9 @@ static void aimbot_check_shot(int client, int shotindex,
         ind = wrap_index(shotindex - 1);
         aimdist = angle_delta(playerinfo_angles[client][ind], ideal);
         tdelta = angle_delta(playerinfo_angles[client][ind], playerinfo_angles[client][shotindex]);
+
+        if (tdelta > delta)
+            delta = tdelta;
 
         if (aimbot_step(client, ind) < tdelta * 0.5) {
             if (final_dist < aimdist * 0.2 && tdelta > 10.0)
