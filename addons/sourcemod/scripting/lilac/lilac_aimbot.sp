@@ -446,7 +446,7 @@ static void aimbot_add_hit(int client, int sign, bool found)
 	/* No veto: lost packets can't make the aim come back, and ShotLeave was
 	 * not taken with a bad connection. */
 	if (aimhit_flags[sign])
-		lilac_detected_aimbot(client, 0.0, 0.0, aimhit_flags[sign], false);
+		lilac_detected_aimbot(client, 0.0, 0.0, aimhit_flags[sign], false, sign);
 }
 
 int lilac_aimbot_get_client_detections(int client)
@@ -956,7 +956,8 @@ void lilac_aimbot_log_session(int client)
     aimhit_total[client][AIMHIT_SHOT] = 0;
 }
 
-static void lilac_detected_aimbot(int client, float delta, float td, int flags, bool net_vetoed)
+/* sign: the AIMHIT_ that was found, -1 for a kill. */
+static void lilac_detected_aimbot(int client, float delta, float td, int flags, bool net_vetoed, int sign = -1)
 {
     if (playerinfo_banned_flags[client][CHEAT_AIMBOT])
         return;
@@ -976,11 +977,17 @@ static void lilac_detected_aimbot(int client, float delta, float td, int flags, 
         aimbot_detection[client]++;
     }
 
-    char sDetails[512], sFlags[128];
+    char sDetails[512], sFlags[128], sSize[64];
     aimbot_flag_names(flags, td, sFlags, sizeof(sFlags));
+
+    if (sign == -1)
+        FormatEx(sSize, sizeof(sSize), "Delta: %.0f | TotalDelta: %.0f", delta, td);
+    else
+        FormatEx(sSize, sizeof(sSize), "Hits: %d of %d", aimhit_signs[client][sign], aimhit_total[client][sign]);
+
     Format(sDetails, sizeof(sDetails),
-            "Detection: %d | Delta: %.0f | TotalDelta: %.0f | Detected:%s%s",
-            aimbot_detection[client], delta, td, sFlags, sNet);
+            "Detection: %d | %s | Detected:%s%s",
+            aimbot_detection[client], sSize, sFlags, sNet);
 
     lilac_save_player_details(client, sDetails);
 

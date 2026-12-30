@@ -115,7 +115,7 @@ If this is a problem for you, you can set `lilac_aimbot_autoshoot` to `0`.
 Important thing to note about Autoshoot, because this feature shoots for you, you cannot tell if someone is using Autoshoot by spectating them, or through STV demos. Autoshoot isn't visible in demos or for spectators.
 
 **Q: What are Shot-Return, Aim-Shake and Shot-Leave? (L4D2 only)**\
-A: Signs of aimbot taken on the bullets that hit. 8 of the last 30 with the same sign are one detection.\
+A: Signs of aimbot taken on the bullets that hit. 8 of the last 30 with the same sign are one detection. `Hits: 24 of 115` in the log means 24 of the 115 checked on this map had the sign.\
 Shot-Return: only the shot had another angle, the aim was back right after it (silent aim or no spread).\
 Aim-Shake: the aim went back and forth in almost every command (no spread or silent aim). On low tick servers, a hand that shakes very fast can look the same.\
 Shot-Leave: a still aim turned to the target, shot, and left right after (aimbot that limits its steps).
