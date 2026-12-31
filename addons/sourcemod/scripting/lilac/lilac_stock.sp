@@ -793,6 +793,21 @@ void lilac_team_name(int team, char[] buffer, int maxlen)
 		FormatEx(buffer, maxlen, "Team %d", team);
 }
 
+/* HL2:DM without teams leaves every player in team 0. */
+bool lilac_has_team(int client)
+{
+	int team = GetClientTeam(client);
+
+	return team > 1 || (team == 0 && g_bGame == Engine_HL2DM);
+}
+
+bool lilac_is_enemy(int client, int target)
+{
+	int team = GetClientTeam(target);
+
+	return client != target && lilac_has_team(target) && (team == 0 || team != GetClientTeam(client));
+}
+
 /* True while an L4D or L4D2 infected is in ghost state (m_isGhost). */
 bool lilac_player_is_ghost(int client)
 {

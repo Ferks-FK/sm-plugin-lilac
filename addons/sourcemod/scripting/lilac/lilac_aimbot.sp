@@ -122,13 +122,31 @@ static bool aimbot_is_bullet(Event event)
 		"knife", "grenade", "flashbang",
 		"spade", "punch", "frag_", "smoke_", "riflegren", "bazooka", "pschreck", "bomb"
 	};
+	static const char hl2dm_guns[][] = {"pistol", "357", "smg1", "ar2", "shotgun"};
 
 	if (g_bGame == Engine_Left4Dead || g_bGame == Engine_Left4Dead2)
 		return (event.GetInt("type") & AIMBOT_BULLET_DMG) != 0;
 
-	/* CS:S and DoD:S only tell the weapon. */
+	/* The other games only tell the weapon. */
 	char wep[64];
 	event.GetString("weapon", wep, sizeof(wep));
+
+	if (g_bGame == Engine_HL2DM) {
+		/* player_hurt has no weapon there, so it's the one in the hand. */
+		int client = GetClientOfUserId(event.GetInt("attacker"));
+
+		if (!wep[0] && is_player_valid(client)) {
+			GetClientWeapon(client, wep, sizeof(wep));
+			ReplaceString(wep, sizeof(wep), "weapon_", "");
+		}
+
+		for (int i = 0; i < sizeof(hl2dm_guns); i++) {
+			if (strcmp(wep, hl2dm_guns[i]) == 0)
+				return true;
+		}
+
+		return false;
+	}
 
 	for (int i = 0; i < sizeof(other); i++) {
 		if (StrContains(wep, other[i]) != -1)
@@ -138,13 +156,17 @@ static bool aimbot_is_bullet(Event event)
 	return wep[0] != '\0';
 }
 
-/* The command running now fired. The bullets of CS:S and DoD:S always hit
- * inside their command, and only the first one of a burst in CS:S has a
- * weapon_fire. In DoD:S a punch has the name of the gun, but not its key. */
+/* The command running now fired. The bullets of CS:S, DoD:S and HL2:DM always
+ * hit inside their command, and only the first one of a burst in CS:S has a
+ * weapon_fire. In DoD:S a punch has the name of the gun, but not its key. In
+ * HL2:DM the key tells the gun from a grenade that explodes later. */
 static bool aimbot_fired_now(int client)
 {
 	if (g_bGame == Engine_DODS)
 		return (playerinfo_buttons[client][playerinfo_index[client]] & IN_ATTACK) != 0;
+
+	if (g_bGame == Engine_HL2DM)
+		return (playerinfo_buttons[client][playerinfo_index[client]] & (IN_ATTACK | IN_ATTACK2)) != 0;
 
 	return g_bGame == Engine_CSS
 		|| (aimbot_fire_tick[client] == GetGameTickCount()
@@ -180,7 +202,7 @@ public void event_bullet_hit(Event event, const char[] name, bool dontBroadcast)
 	if (strcmp(name, "player_hurt") == 0) {
 		target = GetClientOfUserId(event.GetInt("userid"));
 
-		if (!is_player_valid(target) || GetClientTeam(target) == GetClientTeam(client))
+		if (!is_player_valid(target) || !lilac_is_enemy(client, target))
 			return;
 	}
 	else {

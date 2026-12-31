@@ -27,7 +27,7 @@ static bool aimlock_skip_player(int client)
 	if (!is_player_valid(client)
 		|| IsFakeClient(client)
 		|| !IsPlayerAlive(client)
-		|| GetClientTeam(client) < 2 /* Not on a valid team. */
+		|| !lilac_has_team(client)
 		|| GetGameTime() - playerinfo_time_teleported[client] < 2.0 /* Player recently teleported. */
 		|| lilac_network_vetoed(client)
 		|| playerinfo_banned_flags[client][CHEAT_AIMLOCK]) /* Already banned/logged. */
@@ -59,9 +59,8 @@ static bool aimlock_skip_target(int client, int target)
 {
 	return (client == target
 		|| !is_player_valid(target)
-		|| GetClientTeam(client) == GetClientTeam(target)
+		|| !lilac_is_enemy(client, target)
 		|| !IsPlayerAlive(target)
-		|| GetClientTeam(target) < 2 /* Target isn't in a valid team. */
 		|| lilac_player_is_ghost(target) /* Survivors can't see it. */
 		|| GetGameTime() - playerinfo_time_teleported[target] < 2.0); /* Teleported. */
 }

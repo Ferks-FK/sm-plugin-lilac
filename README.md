@@ -7,7 +7,7 @@ This Anti-Cheat is by no means perfect, and it is bypassable to some extent, but
 Current version: **1.9.0** (see the [`Changelog`](Changelog) for the release notes).
 
 ### Current Cheat Detections:
- - [CS:S, DoD:S] Angle-Cheats (Basic Anti-Aims and Duckspeed).
+ - [CS:S, DoD:S, HL2:DM] Angle-Cheats (Basic Anti-Aims and Duckspeed).
  - Chat-Clear (When cheaters clear the chat).
  - Basic Invalid ConVar Detector (Checks if clients have sv_cheats turned on and such, with support for exact, range, minimum and maximum values).
  - BunnyHop (Bhop), with Low/Medium/High/Custom presets that adapt to the server tickrate.
@@ -37,6 +37,7 @@ Current version: **1.9.0** (see the [`Changelog`](Changelog) for the release not
  - [L4D2] Left 4 Dead 2
  - [L4D] Left 4 Dead
  - [DoD:S] Day of Defeat: Source
+ - [HL2:DM] Half-Life 2: Deathmatch
 
 TF2 (use [StAC](https://github.com/sapphonie/StAC-tf2) instead) and CS:GO are no longer supported.
 
