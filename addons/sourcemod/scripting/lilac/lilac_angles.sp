@@ -18,6 +18,10 @@
 
 void lilac_angles_check(int client, float angles[3])
 {
+    /* Angles in L4D and L4D2 aren't always normalized properly. */
+    if (g_bGame == Engine_Left4Dead || g_bGame == Engine_Left4Dead2)
+        return;
+
     if (!IsPlayerAlive(client) || playerinfo_time_teleported[client] + 5.0 > GetGameTime())
         return;
 

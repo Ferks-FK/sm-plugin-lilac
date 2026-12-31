@@ -70,7 +70,7 @@ public APLRes AskPluginLoad2(Handle hMyself, bool bLate, char[] sError, int err_
 {
     EngineVersion version = GetEngineVersion();
 
-    if (version == Engine_Left4Dead || version == Engine_Left4Dead2 || version == Engine_CSS || version == Engine_DODS)
+    if (version == Engine_Left4Dead || version == Engine_Left4Dead2 || version == Engine_CSS || version == Engine_DODS || version == Engine_HL2DM)
     {
         g_bGame = version;
 
@@ -277,10 +277,10 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
     if (!is_player_valid(client) || IsFakeClient(client))
         return Plugin_Continue;
 
-    /* NaN/inf angles are never legitimate. Detect them (CSS/DoD:S only),
+    /* NaN/inf angles are never legitimate. Detect them (not in L4D and L4D2),
      * then fall back to the last stored angles so they never spread. */
     if (!are_angles_finite(angles)) {
-        if (icvar[CVAR_ENABLE] && icvar[CVAR_ANGLES] && (g_bGame == Engine_CSS || g_bGame == Engine_DODS))
+        if (icvar[CVAR_ENABLE] && icvar[CVAR_ANGLES])
             lilac_angles_check(client, angles);
 
         get_player_log_angles(client, 0, true, angles);
@@ -310,8 +310,7 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
 
     if (icvar[CVAR_ENABLE]) {
         /* Detect Angle-Cheats. */
-        /* Only check for angles in CSS and DoD:S */
-        if (icvar[CVAR_ANGLES] && (g_bGame == Engine_CSS || g_bGame == Engine_DODS))
+        if (icvar[CVAR_ANGLES])
             lilac_angles_check(client, angles);
 
         /* Detect Macros. */
