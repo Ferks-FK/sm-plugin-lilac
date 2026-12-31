@@ -23,6 +23,7 @@ static int query_failed[MAXPLAYERS + 1];
  * ConVar can change from one game to another. */
 #define GAMES_ALL    -1
 #define GAMES_L4D2   (1 << view_as<int>(Engine_Left4Dead2))
+#define GAMES_L4D    (GAMES_L4D2 | (1 << view_as<int>(Engine_Left4Dead)))
 
 /* Structure to store convar validation rules */
 enum struct ConvarRule {
@@ -92,30 +93,30 @@ static ConvarRule convar_rules[] = {
 
     // Protected by sv_cheats, these are the default values of the game.
     {"cl_max_shadow_renderable_dist",             3000.0, 0.0,   false, false, false, true,  GAMES_L4D2},
-    {"enable_skeleton_draw",                      0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_enable",                                1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_enableskybox",                          1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_end",                                   -1.0,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_hdrcolorscale",                         -1.0,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_override",                              0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_start",                                 -1.0,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_accelerate_adjust_exposure_down",       3.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_bloomamount_rate",                      0.05,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_colcorrection_forceentitiesclientside", 0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_debug_bloom",                           0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_drawwater",                             1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_exposure_center_region_x",              0.9,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_exposure_center_region_y",              0.85,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_force_bloom",                           0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_hdr_uncapexposure",                     0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_hsv",                                   0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_showframebuffertexture",                0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
+    {"enable_skeleton_draw",                      0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_enable",                                1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_enableskybox",                          1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_end",                                   -1.0,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_hdrcolorscale",                         -1.0,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_override",                              0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_start",                                 -1.0,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_accelerate_adjust_exposure_down",       3.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_bloomamount_rate",                      0.05,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_colcorrection_forceentitiesclientside", 0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_debug_bloom",                           0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_drawwater",                             1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_exposure_center_region_x",              0.9,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_exposure_center_region_y",              0.85,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_force_bloom",                           0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_hdr_uncapexposure",                     0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_hsv",                                   0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_showframebuffertexture",                0.0,    0.0,   false, false, false, true,  GAMES_L4D},
     {"mat_stub",                                  0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_tonemap_algorithm",                     1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_viewportscale",                         1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"r_flashlightfov",                           53.0,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"r_flashlightmuzzleflashfov",                120.0,  0.0,   false, false, false, true,  GAMES_L4D2},
-    {"spec_keep_team_cc",                         1.0,    0.0,   false, false, false, true,  GAMES_L4D2}
+    {"mat_tonemap_algorithm",                     1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_viewportscale",                         1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"r_flashlightfov",                           53.0,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"r_flashlightmuzzleflashfov",                120.0,  0.0,   false, false, false, true,  GAMES_L4D},
+    {"spec_keep_team_cc",                         1.0,    0.0,   false, false, false, true,  GAMES_L4D}
 };
 
 /* ConVars asked and not answered yet. */

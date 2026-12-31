@@ -124,7 +124,7 @@
  * ~0.6s of angle history that can still span the forced period. */
 #define CAMERA_FORCED_GRACE_SECS  1.0
 
-/* L4D2 infected are placed by the game while in ghost state and materialize
+/* L4D and L4D2 infected are placed by the game while in ghost state and materialize
  * or get teleported facing a survivor, which looks like an aimlock. Grace
  * covers the angle history that still spans the ghost period. */
 #define GHOST_GRACE_SECS  2.0

@@ -127,10 +127,14 @@ public void OnPluginStart()
     HookEvent("player_spawn", event_teleported, EventHookMode_Post);
     HookEvent("player_changename", event_namechange, EventHookMode_Post);
 
-    if (g_bGame == Engine_Left4Dead2) {
+    HookEvent("player_hurt", event_bullet_hit, EventHookMode_Post);
+
+    if (g_bGame == Engine_Left4Dead || g_bGame == Engine_Left4Dead2) {
         HookEvent("weapon_fire", event_weapon_fire, EventHookMode_Post);
-        HookEvent("player_hurt", event_bullet_hit, EventHookMode_Post);
         HookEvent("infected_hurt", event_bullet_hit, EventHookMode_Post);
+    }
+
+    if (g_bGame == Engine_Left4Dead2) {
         HookEvent("player_hurt", event_player_hurt, EventHookMode_Post);
         HookEvent("player_hurt", event_player_hurt_survivor_dmg, EventHookMode_Post);
     }
@@ -194,8 +198,8 @@ public void OnPluginStart()
  * value — see the correction there. */
 static void lilac_apply_tick_settings()
 {
-    /* Ignore low tickrates. */
-    macro_max = (tick_rate >= 60 && tick_rate <= MACRO_LOG_LENGTH) ? 20 : 0;
+    /* The history of the presses only fits 200 ticks. */
+    macro_max = (tick_rate <= MACRO_LOG_LENGTH) ? 20 : 0;
 
     if (tick_rate > 50) {
         bhop_settings_min[BHOP_INDEX_MIN] = 5;

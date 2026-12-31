@@ -18,6 +18,7 @@
 
 static int macro_history[MAXPLAYERS + 1][MACRO_ARRAY][MACRO_LOG_LENGTH];
 static int macro_detected[MAXPLAYERS + 1][MACRO_ARRAY];
+static int macro_row[MAXPLAYERS + 1][MACRO_ARRAY]; /* Presses in a row after a single command up. */
 
 void lilac_macro_reset_client(int client)
 {
@@ -34,6 +35,8 @@ static void lilac_macro_reset_client_history(int client, int type)
 
 	for (int i = 0; i < MACRO_LOG_LENGTH; i++)
 		macro_history[client][type][i] = false;
+
+	macro_row[client][type] = 0;
 }
 
 void lilac_macro_check(int client, const int buttons, int last_buttons)
@@ -63,6 +66,16 @@ void lilac_macro_check(int client, const int buttons, int last_buttons)
 		for (int k = 0; k < tick_rate; k++) {
 			if (macro_history[client][i][k])
 				acc++;
+		}
+
+		/* Slow servers can't see 20 presses in one second. There a macro
+		 * leaves the key up for a single command every time, no hand does. */
+		if (tick_rate < 60) {
+			int before = playerinfo_buttons[client][wrap_index(playerinfo_index[client] - 2)];
+			macro_row[client][i] = (before & input) ? macro_row[client][i] + 1 : 0;
+
+			if (macro_row[client][i] > acc)
+				acc = macro_row[client][i];
 		}
 
 		if (acc >= macro_max)

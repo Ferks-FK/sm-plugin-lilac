@@ -25,6 +25,11 @@ static int aimbot_smooth_streak[MAXPLAYERS + 1];
 static int aimbot_fire_index[MAXPLAYERS + 1];
 static int aimbot_fire_tick[MAXPLAYERS + 1];
 
+/* Clicks of the attack key, for the Autoshoot test on slow servers. */
+static int click_length[MAXPLAYERS + 1]; /* Commands of the click that is down. */
+static int click_row[MAXPLAYERS + 1];    /* Clicks of a single command in a row. */
+static float click_slow[MAXPLAYERS + 1]; /* Share of 3 commands among the clicks of 2 and 3. */
+
 enum struct AimCheck {
 	bool hit;         /* Counts as a detection. */
 	int flags;        /* Every sign, also the ones that didn't count. */
@@ -78,6 +83,9 @@ void lilac_aimbot_reset_client(int client)
 	aimbot_smooth_streak[client] = 0;
 	aimbot_fire_index[client] = 0;
 	aimbot_fire_tick[client] = -1;
+	click_length[client] = 0;
+	click_row[client] = 0;
+	click_slow[client] = 0.0;
 
 	for (int i = 0; i < AIMSTAT_MAX; i++)
 		aimbot_stats[client][i] = 0;
@@ -107,16 +115,63 @@ public void event_weapon_fire(Event event, const char[] name, bool dontBroadcast
 	aimbot_fire_tick[client] = GetGameTickCount();
 }
 
+/* The damage of this event came from a bullet. */
+static bool aimbot_is_bullet(Event event)
+{
+	static const char other[][] = {
+		"knife", "grenade", "flashbang",
+		"spade", "punch", "frag_", "smoke_", "riflegren", "bazooka", "pschreck", "bomb"
+	};
+
+	if (g_bGame == Engine_Left4Dead || g_bGame == Engine_Left4Dead2)
+		return (event.GetInt("type") & AIMBOT_BULLET_DMG) != 0;
+
+	/* CS:S and DoD:S only tell the weapon. */
+	char wep[64];
+	event.GetString("weapon", wep, sizeof(wep));
+
+	for (int i = 0; i < sizeof(other); i++) {
+		if (StrContains(wep, other[i]) != -1)
+			return false;
+	}
+
+	return wep[0] != '\0';
+}
+
+/* The command running now fired. The bullets of CS:S and DoD:S always hit
+ * inside their command, and only the first one of a burst in CS:S has a
+ * weapon_fire. In DoD:S a punch has the name of the gun, but not its key. */
+static bool aimbot_fired_now(int client)
+{
+	if (g_bGame == Engine_DODS)
+		return (playerinfo_buttons[client][playerinfo_index[client]] & IN_ATTACK) != 0;
+
+	return g_bGame == Engine_CSS
+		|| (aimbot_fire_tick[client] == GetGameTickCount()
+		&& aimbot_fire_index[client] == playerinfo_index[client]);
+}
+
+/* m_zombieClass with the numbers of L4D2, 0 in the other games. */
+static int aimbot_zombie_class(int client)
+{
+	if (g_bGame != Engine_Left4Dead && g_bGame != Engine_Left4Dead2)
+		return 0;
+
+	int zclass = GetEntProp(client, Prop_Send, "m_zombieClass");
+
+	/* L4D1: 4 is the Witch, 5 the Tank and 6 a survivor. */
+	return (g_bGame == Engine_Left4Dead && zclass > L4D2_ZC_HUNTER) ? zclass + 3 : zclass;
+}
+
 /* player_hurt and infected_hurt. */
 public void event_bullet_hit(Event event, const char[] name, bool dontBroadcast)
 {
 	int client = GetClientOfUserId(event.GetInt("attacker"));
 
 	if (!icvar[CVAR_ENABLE] || !icvar[CVAR_AIMBOT]
-		|| !(event.GetInt("type") & AIMBOT_BULLET_DMG)
 		|| !is_player_valid(client)
-		|| aimbot_fire_tick[client] != GetGameTickCount()
-		|| aimbot_fire_index[client] != playerinfo_index[client]
+		|| !aimbot_is_bullet(event)
+		|| !aimbot_fired_now(client)
 		|| aimhit_index[client] == playerinfo_index[client]) /* Only the first hit of a shot. */
 		return;
 
@@ -140,6 +195,37 @@ public void event_bullet_hit(Event event, const char[] name, bool dontBroadcast)
 	aimhit_in_hold[client] = true;
 }
 
+/* Runs on every command. */
+static void aimbot_count_clicks(int client)
+{
+	if (playerinfo_buttons[client][playerinfo_index[client]] & IN_ATTACK) {
+		click_length[client]++;
+		return;
+	}
+
+	if (!click_length[client])
+		return;
+
+	click_row[client] = (click_length[client] == 1) ? click_row[client] + 1 : 0;
+
+	/* Autoshoot is always one command, so these clicks are from the hand. */
+	if (click_length[client] == 2 || click_length[client] == 3)
+		click_slow[client] += (float(click_length[client] - 2) - click_slow[client]) * 0.05;
+
+	click_length[client] = 0;
+}
+
+/* That many kills in a row, all with a click of one command, are not from a
+ * hand. Below 60 tick a quick click also fits in one command: at most 30% of
+ * them when the hand is seen to be slow, up to 80% for the fastest hands. */
+static bool aimbot_is_autoshoot(int client, int kills)
+{
+	if (tick_rate >= 60 || click_row[client] >= 60)
+		return kills > 1;
+
+	return kills >= (click_slow[client] > 0.2 ? 8 : 42);
+}
+
 /* Runs on every command and looks at a hit two commands later, since the signs
  * need to know where the aim goes next. */
 void lilac_aimbot_check_hits(int client)
@@ -149,6 +235,8 @@ void lilac_aimbot_check_hits(int client)
 	int before = wrap_index(now - 2);
 
 	bool hold_jumped = aimhit_hold_jump[client];
+
+	aimbot_count_clicks(client);
 
 	/* The attack starts now. */
 	if ((playerinfo_buttons[client][now] & IN_ATTACK) && !(playerinfo_buttons[client][last] & IN_ATTACK))
@@ -376,7 +464,7 @@ static float aimbot_target_jump(int client, int shot)
 	return (jump > found) ? jump : found;
 }
 
-/* One line for each new special infected that is hit, with the angles sent
+/* One line for each new player that is hit, with the angles sent
  * before it. They will show the limits for a check of the normal aimbot.
  * shortcut: every target is logged, remove it once the limits are known. */
 static void aimbot_log_target(int client, int shot, float jump)
@@ -404,7 +492,7 @@ static void aimbot_log_target(int client, int shot, float jump)
 		StrCat(sOff, sizeof(sOff), sPart);
 	}
 
-	int zclass = GetEntProp(target, Prop_Send, "m_zombieClass");
+	int zclass = aimbot_zombie_class(target);
 
 	FormatEx(sMessage, sizeof(sMessage),
 		"target: %s | Distance: %.0f | Jump: %.1f | ServerTick: %d | Steps:%s | Off:%s",
@@ -486,7 +574,7 @@ public Action event_player_death(Event event, const char[] name, bool dontBroadc
 	char info[256];
 
 	if (icvar[CVAR_TELEMETRY] & TELEMETRY_AIMBOT) {
-		int zclass = (g_bGame == Engine_Left4Dead2) ? GetEntProp(client, Prop_Send, "m_zombieClass") : 0;
+		int zclass = aimbot_zombie_class(client);
 		int hitgroup = HasEntProp(client, Prop_Data, "m_LastHitGroup")
 			? GetEntProp(client, Prop_Data, "m_LastHitGroup") : -1;
 
@@ -497,12 +585,12 @@ public Action event_player_death(Event event, const char[] name, bool dontBroadc
 			GetGameTickCount(), lilac_demo_tick());
 	}
 
-	event_death_shared(attackerid, attacker_client, client, event.GetInt("type"), info);
+	event_death_shared(attackerid, attacker_client, client, aimbot_is_bullet(event), info);
 
 	return Plugin_Continue;
 }
 
-static void event_death_shared(int userid, int client, int victim, int damagetype, const char[] info)
+static void event_death_shared(int userid, int client, int victim, bool bullet, const char[] info)
 {
 	DataPack pack;
 	float killpos[3], deathpos[3];
@@ -526,19 +614,31 @@ static void event_death_shared(int userid, int client, int victim, int damagetyp
 	aimbot_timertick[client] = GetGameTickCount();
 	aimbot_stats[client][AIMSTAT_KILLS]++;
 
-	if (g_bGame == Engine_Left4Dead2 && !aimbot_is_bullet_kill(client, victim, damagetype))
+	bool exact = aimbot_is_bullet_kill(client, victim, bullet);
+
+	if (!exact && g_bGame == Engine_Left4Dead2)
 		return;
 
 	GetClientEyePosition(client, killpos);
 	GetClientEyePosition(victim, deathpos);
 
-	/* In L4D2 this command fired the bullet. The other games search for it,
-	 * and use this one if they find nothing. */
+	/* This command fired the bullet. When it isn't exact, the shot is searched
+	 * by time, and this one is used if nothing is found. */
 	int shotindex = playerinfo_index[client];
+
+	/* Don't detect the same shot twice. */
+	if (exact)
+		playerinfo_actions[client][shotindex] = 0;
+
+	/* Nobody aims at the victim of a grenade or fire, unless a bullet hit the
+	 * same victim just before. */
+	bool aimed = bullet || (aimhit_target[client] == victim
+		&& GetGameTime() - aimhit_time[client] < 2.0);
 
 	CreateDataTimer(0.5, timer_check_aimbot, pack);
 	pack.WriteCell(userid);
-	pack.WriteCell(GetVectorDistance(killpos, deathpos) < 350.0); /* Skip the snap test. */
+	pack.WriteCell(!aimed || GetVectorDistance(killpos, deathpos) < 350.0); /* Skip the snap test. */
+	pack.WriteCell(exact);
 	pack.WriteCell(shotindex);
 	pack.WriteFloat(playerinfo_time_usercmd[client][shotindex]);
 	pack.WriteFloat(killpos[0]);
@@ -551,19 +651,18 @@ static void event_death_shared(int userid, int client, int victim, int damagetyp
 }
 
 /* True when the command running now fired the bullet that killed. */
-static bool aimbot_is_bullet_kill(int client, int victim, int damagetype)
+static bool aimbot_is_bullet_kill(int client, int victim, bool bullet)
 {
-	int zclass = GetEntProp(victim, Prop_Send, "m_zombieClass");
+	int zclass = aimbot_zombie_class(victim);
 
 	/* Fire, explosions and melee have no aim to check. The death of a Tank or
 	 * a survivor can come after an animation, long after the shot. */
-	if (!(1 <= zclass < L4D2_ZC_TANK) || !(damagetype & AIMBOT_BULLET_DMG)) {
+	if (zclass >= L4D2_ZC_TANK || !bullet) {
 		aimbot_stats[client][AIMSTAT_SKIPPED]++;
 		return false;
 	}
 
-	if (aimbot_fire_tick[client] != GetGameTickCount()
-		|| aimbot_fire_index[client] != playerinfo_index[client]) {
+	if (!aimbot_fired_now(client)) {
 		aimbot_stats[client][AIMSTAT_NO_SHOT]++;
 		return false;
 	}
@@ -581,6 +680,7 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
     pack.Reset();
     int client = GetClientOfUserId(pack.ReadCell());
     bool skip_snap = pack.ReadCell();
+    bool exact = pack.ReadCell();
     int shotindex = pack.ReadCell();
     float shot_time = pack.ReadFloat();
     killpos[0] = pack.ReadFloat();
@@ -595,7 +695,7 @@ public Action timer_check_aimbot(Handle timer, DataPack pack)
     if (!is_player_valid(client))
         return Plugin_Continue;
 
-    if (g_bGame != Engine_Left4Dead2) {
+    if (!exact) {
         shotindex = aimbot_search_shot(client, shotindex, skip_autoshoot, skip_repeat);
     }
     else if (playerinfo_time_usercmd[client][shotindex] != shot_time) {
@@ -884,7 +984,7 @@ static void aimbot_check_shot(int client, int shotindex,
         if (tmp == 1) {
             weak |= AIMBOT_FLAG_AUTOSHOOT;
 
-            if (detected || ++aimbot_autoshoot[client] > 1)
+            if (detected || aimbot_is_autoshoot(client, ++aimbot_autoshoot[client]))
                 detected |= AIMBOT_FLAG_AUTOSHOOT;
         }
         else if (tmp == 2 && detected) {

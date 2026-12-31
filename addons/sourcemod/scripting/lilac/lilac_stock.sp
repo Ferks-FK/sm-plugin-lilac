@@ -382,10 +382,10 @@ Bypass-Telemetry fields: N | CV | Jerk | TotalDelta | FinalDist | PreConverge | 
 		lilac_log_telemetry_create(aimbot_shot_log_file, "Aimbot Shot Log",
 "kill: one line per kill with a sign of aimbot.\n\
 detection: counts towards a ban. vetoed: the connection was too bad to trust it.\n\
-not counted: Autoshoot, Jitter or Smooth-Converge alone, they count from the second kill in a row.\n\
+not counted: Autoshoot, Jitter or Smooth-Converge alone, they count from the second kill in a row. Below 60 tick, Autoshoot needs 8 or more.\n\
 session: one line per player and map, with all the kills and hits.\n\
-hits (L4D2): 8 of the last 30 had the same sign. ShotReturn (Shot-Return), AimShake (Aim-Shake) and ShotLeave (Shot-Leave) are detections, the others are only to study.\n\
-target (L4D2): the first bullet that hit a new special infected. Only to study too. Jump: degrees of the TargetJump, -1.0 when the game of the player is too slow to tell. Steps: how much the angle changed in each command of the last half second. Off: how far it was from the target.\n\
+hits: 8 of the last 30 had the same sign. ShotReturn (Shot-Return), AimShake (Aim-Shake) and ShotLeave (Shot-Leave) are detections, the others are only to study.\n\
+target: the first bullet that hit a new player. Only to study too. Jump: degrees of the TargetJump, -1.0 when the game of the player is too slow to tell. Steps: how much the angle changed in each command of the last half second. Off: how far it was from the target.\n\
 All of them look at the angles sent to the server. With silent aim and no spread the screen of the player does not move.\n\
 ShotReturn: only the shot had another angle (silent aim or no spread).\n\
 HoldReturn: the angle jumped when the attack started and when it ended (silent aim).\n\
@@ -394,7 +394,7 @@ AimShake: the angles went back and forth before the shot (no spread or silent ai
 ShotJump: a still aim jumped in the command of the shot (normal aimbot). Only the first hit on each new player.\n\
 ShotLeave: a still aim turned, shot and left in the next command (aimbot that limits its steps). Only the first hit on each new player.\n\
 lock: the angle jumped onto an enemy in one step and stayed on it. Counted 1: above 20 degrees, the Aimlock module counts it.\n\
-In L4D2, Skipped: kills without a bullet, Tanks and survivors. ShotNotFound should stay near 0.\n");
+Skipped: kills without a bullet, Tanks and survivors. ShotNotFound should stay near 0. Only L4D2 leaves these kills out, the other games look for the shot by time.\n");
 	}
 
 	if (icvar[CVAR_TELEMETRY] & TELEMETRY_SPEEDHACK)
