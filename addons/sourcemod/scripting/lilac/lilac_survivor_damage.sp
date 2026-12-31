@@ -327,17 +327,8 @@ static void lilac_survivor_damage_flag(int attacker, int victim, const char[] we
 	lilac_forward_client_cheat(attacker, CHEAT_SURVIVOR_DMG);
 
 	if (icvar[CVAR_LOG])
-	{
-		lilac_log_setup_client(attacker);
-		Format(line_buffer, sizeof(line_buffer),
-			"%s is suspected of using a survivor damage exploit (%s).",
-			line_buffer, sDetails);
-
-		lilac_log(true);
-
-		if (icvar[CVAR_LOG_EXTRA] == 2)
-			lilac_log_extra(attacker);
-	}
+		lilac_log_client(attacker, LOG_EXTRA_ALL,
+			"is suspected of using a survivor damage exploit (%s).", sDetails);
 
 	/* First detection: only the log, don't warn anyone yet.
 	 * A single spike can happen on high-loss servers. */
@@ -356,16 +347,8 @@ static void lilac_survivor_damage_flag(int attacker, int victim, const char[] we
 		&& icvar[CVAR_SURVIVOR_DMG] >= SURVIVOR_DMG_BAN_MIN)
 	{
 		if (icvar[CVAR_LOG])
-		{
-			lilac_log_setup_client(attacker);
-			Format(line_buffer, sizeof(line_buffer),
-				"%s %s for using a survivor damage exploit.", line_buffer, LILAC_BANNED_TEXT(CHEAT_SURVIVOR_DMG));
-
-			lilac_log(true);
-
-			if (icvar[CVAR_LOG_EXTRA])
-				lilac_log_extra(attacker);
-		}
+			lilac_log_client(attacker, LOG_EXTRA_BAN,
+				"%s for using a survivor damage exploit.", LILAC_BANNED_TEXT(CHEAT_SURVIVOR_DMG));
 
 		database_log(attacker, "survivor_damage", DATABASE_BAN);
 

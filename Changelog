@@ -1,3 +1,45 @@
+1.9.0
+- Speedhack: ban for a fake choke, a number no real connection can show (above 300% in L4D2, 500% in the other games), in 2 checks in a row.
+- Speedhack: every 3 seconds of commands a player creates beyond real time is one detection. lilac_speedhack detections in 10 minutes are a ban.
+- Speedhack: the worst ping of the player is added to that limit, and time the server itself ran ahead is not counted.
+- Speedhack: the server lag pause now notices every stall of half a second or more, and no longer stays on for the whole map when the map starts slow.
+- Speedhack: remove the commands per second rule and its choke gate. A bad connection could trigger it, and cheaters could hide from it.
+- Speedhack: the network veto no longer applies, the new checks don't depend on the connection.
+- Remove the tickbase correction and its log lines. It moved the clock of honest players ahead after a freeze.
+- Aimbot and Aimlock: the network veto ignores the loss and choke of a player with a fake choke. A choke between 100% and that limit now counts as a bad connection.
+- Speedhack: lilac_telemetry 2 writes only one line per player and map. The old shadow rule and the created: and history: lines are gone.
+- Bhop: a streak that ends with a short jump (low ceiling) or lag is now checked. It was discarded, and up to 19 perfect hops were not seen.
+- Bhop: log the first detection too, and the number of key presses (Presses). Admin warnings, Discord and the database still start at the second one.
+- Bhop: up to 50 tick, a streak only counts when the key is down for up to 1.2 ticks per jump. Trained players could be banned there, their streaks now only go to the log.
+- Bhop: with lilac_telemetry 16, log the players with 16 perfect hops out of 20 and up to 2 key presses per hop. It never changes a decision.
+- Aimbot: only check the shot that killed. It often looked at a shot fired after the kill. In L4D2, kills without a bullet, and by infected players, are no longer checked.
+- Aimbot: in L4D, CS:S and DoD:S, the aim is no longer compared with the victim of a grenade, a rocket or fire, unless a bullet of the same player hit that victim in the 2 seconds before.
+- Aimbot: below 60 tick, Autoshoot alone counts from 8 kills in a row, 42 for a player who always clicks very fast, or the second one after 60 clicks of 1 tick in a row. A quick click of a hand also takes 1 tick there, and honest players could be banned.
+- Aimbot: the network veto no longer applies to Angle-Repeat, lost packets can't cause it. Its second check, a jump on the shot itself, is now an Aim-Snap and can still be vetoed.
+- Aimbot: also look for a snap in the command of the shot. An aimbot that turns and shoots in the same command was only seen by luck.
+- Aimbot: the detection number in the log was one too low.
+- Aimbot: lilac_aimbot_shot.log (lilac_telemetry 1) now shows every kill with a sign and if it counted, in all games. lilac_angle_metric.log is gone.
+- Aimbot: study every bullet that hits, also on common infected and at any distance, to find silent aim, aim that jumps between targets and no spread, by the angles sent to the server. With lilac_telemetry 1 it writes to lilac_aimbot_shot.log, with one more line for each new player that is hit. Only the three signs below are detections.
+- Aimbot: detect silent aim and no spread on every bullet that hits, not only on kills. 8 bullets of the last 30 shot at another angle, with the aim back right after, are one detection (Shot-Return).
+- Aimbot: detect no spread that turns the aim in every command, not only in the shot. 8 bullets of the last 30 with an aim that goes back and forth before the shot are one detection (Aim-Shake).
+- Aimbot: detect aimbots that limit their steps to a few degrees and leave the target right after the shot. 8 new players of the last 30 are one detection (Shot-Leave), only with a good connection.
+- Aimlock: compare each aim with the place the target had on the player's screen at that moment, not where it is now. Locks on running targets were often missed, and an aim beside them could count.
+- Aimlock: ignore infected in ghost state as targets (L4D and L4D2). They turned the check off for the survivors near them, and a turn that ended on one counted.
+- Aimlock: the detection number in the log was one too low.
+- Aimlock: with lilac_telemetry 1, write one line per lock to lilac_aimbot_shot.log. Jumps between 10 and 20 degrees are only there, they don't count.
+- Ping: compare the limit with the ping of the scoreboard. It was stricter (up to 32 ms at 100 tick, 67 ms at 30 tick).
+- Ping: every good check now takes one point off. Only every second one did, and players with short spikes were banned.
+- Ping: warn the player in the chat after 50 seconds, also when lilac_max_ping_spec is off.
+- Macro: also works below 60 tick, where 20 presses in one second can't be seen. There, 20 presses in a row with the key up for a single tick are one detection.
+- ConVar: check 23 ConVars protected by sv_cheats in L4D too (fog, mat_, flashlight). Only L4D2 had them.
+- ConVar: detect net_blockmsg with the name of a message. Only a number was detected.
+- Backtrack patch: use the tick that fits the ping. After a freeze or lost packets, the shots of honest players were checked up to 170 ms too far back for 1.1 seconds.
+- Simplify the code that writes the logs. The lines of lilac.log, detections and bans are unchanged.
+- Telemetry: the lines of the smooth file start like the ones of the other logs (version, IP and MatchID).
+- Telemetry: lilac_log 0 also stops the smooth file, like the others.
+- ConVar: ignore the answers that arrive after lilac_convar is turned off. They could add a ban that never happened to the database.
+- Angles: in L4D and L4D2, the patch no longer makes a Smoker that holds somebody look at the floor. The same angles could also look like an Aimlock.
+
 1.8.14
 - Aimlock: fix an error in Left 4 Dead, CS:S and DoD:S that filled the error log and stopped the module. It had not worked there since 1.8.3.
 - Aimlock: ignore infected in ghost state in Left 4 Dead too, not only in Left 4 Dead 2.

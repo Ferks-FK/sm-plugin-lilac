@@ -23,6 +23,7 @@ static int query_failed[MAXPLAYERS + 1];
  * ConVar can change from one game to another. */
 #define GAMES_ALL    -1
 #define GAMES_L4D2   (1 << view_as<int>(Engine_Left4Dead2))
+#define GAMES_L4D    (GAMES_L4D2 | (1 << view_as<int>(Engine_Left4Dead)))
 
 /* Structure to store convar validation rules */
 enum struct ConvarRule {
@@ -92,30 +93,30 @@ static ConvarRule convar_rules[] = {
 
     // Protected by sv_cheats, these are the default values of the game.
     {"cl_max_shadow_renderable_dist",             3000.0, 0.0,   false, false, false, true,  GAMES_L4D2},
-    {"enable_skeleton_draw",                      0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_enable",                                1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_enableskybox",                          1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_end",                                   -1.0,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_hdrcolorscale",                         -1.0,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_override",                              0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"fog_start",                                 -1.0,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_accelerate_adjust_exposure_down",       3.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_bloomamount_rate",                      0.05,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_colcorrection_forceentitiesclientside", 0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_debug_bloom",                           0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_drawwater",                             1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_exposure_center_region_x",              0.9,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_exposure_center_region_y",              0.85,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_force_bloom",                           0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_hdr_uncapexposure",                     0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_hsv",                                   0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_showframebuffertexture",                0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
+    {"enable_skeleton_draw",                      0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_enable",                                1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_enableskybox",                          1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_end",                                   -1.0,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_hdrcolorscale",                         -1.0,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_override",                              0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"fog_start",                                 -1.0,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_accelerate_adjust_exposure_down",       3.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_bloomamount_rate",                      0.05,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_colcorrection_forceentitiesclientside", 0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_debug_bloom",                           0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_drawwater",                             1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_exposure_center_region_x",              0.9,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_exposure_center_region_y",              0.85,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_force_bloom",                           0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_hdr_uncapexposure",                     0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_hsv",                                   0.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_showframebuffertexture",                0.0,    0.0,   false, false, false, true,  GAMES_L4D},
     {"mat_stub",                                  0.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_tonemap_algorithm",                     1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"mat_viewportscale",                         1.0,    0.0,   false, false, false, true,  GAMES_L4D2},
-    {"r_flashlightfov",                           53.0,   0.0,   false, false, false, true,  GAMES_L4D2},
-    {"r_flashlightmuzzleflashfov",                120.0,  0.0,   false, false, false, true,  GAMES_L4D2},
-    {"spec_keep_team_cc",                         1.0,    0.0,   false, false, false, true,  GAMES_L4D2}
+    {"mat_tonemap_algorithm",                     1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"mat_viewportscale",                         1.0,    0.0,   false, false, false, true,  GAMES_L4D},
+    {"r_flashlightfov",                           53.0,   0.0,   false, false, false, true,  GAMES_L4D},
+    {"r_flashlightmuzzleflashfov",                120.0,  0.0,   false, false, false, true,  GAMES_L4D},
+    {"spec_keep_team_cc",                         1.0,    0.0,   false, false, false, true,  GAMES_L4D}
 };
 
 /* ConVars asked and not answered yet. */
@@ -158,18 +159,11 @@ public Action timer_query(Handle timer)
 		query_failed[i] = missing ? query_failed[i] + 1 : 0;
 
 		if (query_failed[i] >= QUERY_MAX_FAILURES) {
-			if (icvar[CVAR_LOG_MISC]) {
-				lilac_log_setup_client(i);
-				Format(line_buffer, sizeof(line_buffer),
-					"%s was kicked for failing to respond to %d queries in %.0f seconds.",
-					line_buffer, QUERY_MAX_FAILURES,
+			if (icvar[CVAR_LOG_MISC])
+				lilac_log_client(i, LOG_EXTRA_ALL,
+					"was kicked for failing to respond to %d queries in %.0f seconds.",
+					QUERY_MAX_FAILURES,
 					QUERY_TIMER * QUERY_MAX_FAILURES);
-
-				lilac_log(true);
-
-				if (icvar[CVAR_LOG_EXTRA] == 2)
-					lilac_log_extra(i);
-			}
 			database_log(i, "cvar_query_failure", DATABASE_KICK, float(QUERY_MAX_FAILURES), QUERY_TIMER * QUERY_MAX_FAILURES);
 
 			KickClient(i, "[Lilac] %T", "kick_query_failure", i);
@@ -224,6 +218,10 @@ static bool convar_rule_check(int rule, const char[] text, char[] expected, int 
 
     FormatEx(expected, maxlen, "%.2f", low);
 
+    /* net_blockmsg also takes the name of a message, like svc_Print. */
+    if (StrContains(text, "_") != -1)
+        return false;
+
     /* Fractions like 0.05 are not exact. */
     return FloatAbs(value - low) < 0.0001;
 }
@@ -238,6 +236,10 @@ public void query_reply(QueryCookie cookie, int client, ConVarQueryResult result
     query_waiting[client][rule] = false;
 
     if (result == ConVarQuery_NotFound)
+        return;
+
+    /* Turned off after the query was sent. */
+    if (!icvar[CVAR_ENABLE] || !icvar[CVAR_CONVAR])
         return;
 
     /* Any response the server may recieve may also be faulty, ignore. */
@@ -273,21 +275,12 @@ public void query_reply(QueryCookie cookie, int client, ConVarQueryResult result
     lilac_discord_set_extra(client, CHEAT_CONVAR, sExtra);
 
     if (icvar[CVAR_LOG]) {
-        lilac_log_setup_client(client);
-
         if (icvar[CVAR_CONVAR] == 1)
-            Format(line_buffer, sizeof(line_buffer),
-                "%s was detected and kicked for an invalid ConVar (%s).",
-                line_buffer, sDetails);
-        else if (icvar[CVAR_CONVAR] == 2)
-            Format(line_buffer, sizeof(line_buffer),
-                "%s %s for an invalid ConVar (%s).",
-                line_buffer, LILAC_DETECTED_BANNED_TEXT(CHEAT_CONVAR), sDetails);
-
-        lilac_log(true);
-
-        if (icvar[CVAR_LOG_EXTRA])
-            lilac_log_extra(client);
+            lilac_log_client(client, LOG_EXTRA_BAN,
+                "was detected and kicked for an invalid ConVar (%s).", sDetails);
+        else
+            lilac_log_client(client, LOG_EXTRA_BAN,
+                "%s for an invalid ConVar (%s).", LILAC_DETECTED_BANNED_TEXT(CHEAT_CONVAR), sDetails);
     }
     database_log(client, "cvar_invalid", icvar[CVAR_CONVAR] == 1 ? DATABASE_KICK : DATABASE_BAN);
 

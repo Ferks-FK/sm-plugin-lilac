@@ -108,7 +108,6 @@ public APLRes AskPluginLoad2(Handle hMyself, bool bLate, char[] sError, int err_
         /* Build the log path for the file in case the user has overridden sm_basepath. */
         BuildPath(Path_SM, log_file, sizeof(log_file), "logs/lilac.log");
         BuildPath(Path_SM, smooth_telemetry_log_file, sizeof(smooth_telemetry_log_file), "logs/lilac_smooth_telemetry.log");
-        BuildPath(Path_SM, angle_metric_log_file, sizeof(angle_metric_log_file), "logs/lilac_angle_metric.log");
         BuildPath(Path_SM, speedhack_shadow_log_file, sizeof(speedhack_shadow_log_file), "logs/lilac_speedhack_shadow.log");
         BuildPath(Path_SM, damage_clock_log_file, sizeof(damage_clock_log_file), "logs/lilac_damage_clock.log");
         BuildPath(Path_SM, aimbot_shot_log_file, sizeof(aimbot_shot_log_file), "logs/lilac_aimbot_shot.log");
@@ -128,8 +127,14 @@ public void OnPluginStart()
     HookEvent("player_spawn", event_teleported, EventHookMode_Post);
     HookEvent("player_changename", event_namechange, EventHookMode_Post);
 
-    if (g_bGame == Engine_Left4Dead2) {
+    HookEvent("player_hurt", event_bullet_hit, EventHookMode_Post);
+
+    if (g_bGame == Engine_Left4Dead || g_bGame == Engine_Left4Dead2) {
         HookEvent("weapon_fire", event_weapon_fire, EventHookMode_Post);
+        HookEvent("infected_hurt", event_bullet_hit, EventHookMode_Post);
+    }
+
+    if (g_bGame == Engine_Left4Dead2) {
         HookEvent("player_hurt", event_player_hurt, EventHookMode_Post);
         HookEvent("player_hurt", event_player_hurt_survivor_dmg, EventHookMode_Post);
     }
@@ -193,8 +198,8 @@ public void OnPluginStart()
  * value — see the correction there. */
 static void lilac_apply_tick_settings()
 {
-    /* Ignore low tickrates. */
-    macro_max = (tick_rate >= 60 && tick_rate <= MACRO_LOG_LENGTH) ? 20 : 0;
+    /* The history of the presses only fits 200 ticks. */
+    macro_max = (tick_rate <= MACRO_LOG_LENGTH) ? 20 : 0;
 
     if (tick_rate > 50) {
         bhop_settings_min[BHOP_INDEX_MIN] = 5;
@@ -281,6 +286,10 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
         get_player_log_angles(client, 0, true, angles);
     }
 
+    /* In L4D, a Smoker that holds somebody can send 0 to 390, 378 is 18. */
+    if (angles[0] > 180.0 && (g_bGame == Engine_Left4Dead || g_bGame == Engine_Left4Dead2))
+        angles[0] -= 360.0;
+
     lilac_network_burst_cmd(client);
 
     /* Increment the index. */
@@ -313,6 +322,10 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
         if (icvar[CVAR_BHOP])
             lilac_bhop_check(client, buttons, lbuttons[client]);
 
+        /* Look at the bullets that hit. */
+        if (icvar[CVAR_AIMBOT])
+            lilac_aimbot_check_hits(client);
+
         /* Command numbers, for the speedhack check. */
         if (icvar[CVAR_SPEEDHACK])
             lilac_speedhack_cmd(client, cmdnum, tickcount);
@@ -324,9 +337,6 @@ public Action OnPlayerRunCmd(int client, int& buttons, int& impulse, float vel[3
         /* Patch Backtracking. */
         if (icvar[CVAR_BACKTRACK_PATCH])
             tickcount = lilac_backtrack_patch(client, tickcount);
-
-        /* Clamp infected player tickbase to prevent burst-attack exploit. */
-        lilac_tickbase_fix(client);
     }
 
     lbuttons[client] = buttons;
@@ -355,6 +365,8 @@ public void OnMapStart()
 public void OnGameFrame()
 {
     float engineNow = GetEngineTime();
+
+    lilac_aimlock_store_eyes();
 
     if (g_iServerTickrate == 0)
     {
@@ -391,8 +403,9 @@ public void OnGameFrame()
 
     if (engineNow - 1.0 >= g_fTPSWindowStart)
     {
+        /* By the real length: a stall makes the window longer than a second. */
+        g_iCurrentTPS      = RoundToNearest(float(g_iTicksThisSecond) / (engineNow - g_fTPSWindowStart));
         g_fTPSWindowStart  = engineNow;
-        g_iCurrentTPS      = g_iTicksThisSecond;
         g_iTicksThisSecond = 0;
 
         /* Seeding phase: gather an initial rolling baseline before tracking begins. */
@@ -401,7 +414,7 @@ public void OnGameFrame()
             /* Reject samples that are implausibly low — a sample far below the
              * nominal tickrate means the server was lagging DURING seeding,
              * which would poison the initial baseline. Discard and keep sampling. */
-            if (g_iCurrentTPS < RoundToFloor(float(g_iServerTickrate) * SERVER_LAG_CALIB_MIN_RATIO))
+            if (g_iCurrentTPS < RoundToFloor(float(g_iServerTickrate) * SERVER_LAG_TPS_LOW_MULT))
                 return;
 
             g_iTPSCalibSum += g_iCurrentTPS;

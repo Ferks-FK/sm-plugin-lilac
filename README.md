@@ -4,10 +4,10 @@ Little Anti-Cheat (Lilac) is a free and open source anti-cheat for Source games,
 It was originally developed by J_Tanzanite, and this repository is a maintained fork of the [SRCDSLAB fork](https://github.com/srcdslab/sm-plugin-lilac), with extra focus on Left 4 Dead 2 servers.\
 This Anti-Cheat is by no means perfect, and it is bypassable to some extent, but it should still be helpful in dealing with cheaters :)
 
-Current version: **1.8.14** (see the [`Changelog`](Changelog) for the release notes).
+Current version: **1.9.0** (see the [`Changelog`](Changelog) for the release notes).
 
 ### Current Cheat Detections:
- - Angle-Cheats (Basic Anti-Aims and Duckspeed).
+ - [CS:S, DoD:S] Angle-Cheats (Basic Anti-Aims and Duckspeed).
  - Chat-Clear (When cheaters clear the chat).
  - Basic Invalid ConVar Detector (Checks if clients have sv_cheats turned on and such, with support for exact, range, minimum and maximum values).
  - BunnyHop (Bhop), with Low/Medium/High/Custom presets that adapt to the server tickrate.
@@ -27,9 +27,8 @@ Current version: **1.8.14** (see the [`Changelog`](Changelog) for the release no
  - Macro detection (Disabled by default).
  - Invalid name detection.
  - Invalid characters in chat patch (+ chat clear exploit fix).
- - Network veto: Aimbot, Aimlock and Speedhack detections are ignored while the player's ping, jitter, packet loss or choke make timing-based analysis unreliable.
- - Tickbase correction (players with a tickbase behind the server are clamped, players ahead of it are only logged). A player whose tickbase keeps growing past 5 seconds ahead is no longer ignored by the network veto, and an alert is sent to Discord when it reaches 10 seconds.
- - Ghost-state protection (L4D2): infected players are not checked for Aimlock while they are in ghost state, as spawning/teleporting there faces a survivor and looks like an aimlock.
+ - Network veto: Aimbot and Aimlock detections are ignored while the player's ping, jitter, packet loss or choke make timing-based analysis unreliable. Angle-Repeat, Shot-Return and Aim-Shake still count, a bad connection can't cause them.
+ - Ghost-state protection (L4D and L4D2): infected players are not checked for Aimlock while they are in ghost state, as spawning/teleporting there faces a survivor and looks like an aimlock.
  - Detection warnings to admins in chat, translated to the language of each player.
  - Discord webhook reports for bans, kicks and suspected detections (Optional, disabled by default, needs the REST in Pawn extension).
 
@@ -38,9 +37,6 @@ Current version: **1.8.14** (see the [`Changelog`](Changelog) for the release no
  - [L4D2] Left 4 Dead 2
  - [L4D] Left 4 Dead
  - [DoD:S] Day of Defeat: Source
-
-### Untested, but should work in:
- - [HL2:DM] Half-Life 2:DeathMatch
 
 TF2 (use [StAC](https://github.com/sapphonie/StAC-tf2) instead) and CS:GO are no longer supported.
 
@@ -63,13 +59,13 @@ All settings are ConVars. The ones you are most likely to change:
 | `lilac_enable` | `1` | Enable Lilac. |
 | `lilac_ban` | `1` | Ban cheaters. Set to `0` to test Lilac before fully trusting it with bans. |
 | `lilac_ban_length` | `0` | Ban length in minutes (`0` = forever). |
-| `lilac_bhop` | `5` | `0` = disabled, `3` = custom (unlocks `lilac_bhop_set`), `4` = low, `5` = medium, `6` = high. Negative values are log-only. |
+| `lilac_bhop` | `5` | `0` = disabled, `3` = custom (unlocks `lilac_bhop_set`), `4` = low, `5` = medium, `6` = high. Negative values are log-only. Up to 50 tick, a streak only counts when the key is down for about 1 tick per jump, like cheats do. The others only go to the log. |
 | `lilac_aimbot` | `5` | `0` = disabled, `1` = log only, `5` or more = ban on n'th detection. |
 | `lilac_aimlock` | `10` | `0` = disabled, `1` = log only, `5` or more = ban on n'th detection. |
-| `lilac_speedhack` | `3` | `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. |
+| `lilac_speedhack` | `3` | `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. A fake choke bans by itself (see the FAQ below). |
 | `lilac_infected_damage` | `3` | L4D2 only. `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. If a plugin changes the damage of an infected, set the limit of its class in `configs/lilac_infected_damage.cfg` (see the FAQ below). |
 | `lilac_survivor_damage` | `3` | L4D2 only. `0` = disabled, `1` = log only, `3` or more = ban on n'th detection. If your server changes weapon damage, set the limits in `configs/lilac_survivor_damage.cfg` (see the FAQ below). |
-| `lilac_telemetry` | `0` | Measurement and debug logs, they never change a decision. Add the values: `1` = aimbot files, `2` = speedhack shadow log and extra detection fields, `4` = command bursts, `8` = survivor damage clock. `15` = all. |
+| `lilac_telemetry` | `0` | Measurement and debug logs, they never change a decision. Add the values: `1` = aimbot files, `2` = one speedhack line per player and map, `4` = command bursts, `8` = survivor damage clock, `16` = Bhop ratio (`bhop ratio:` lines in `lilac.log`; below 100 tick it also marks honest players). `31` = all. |
 | `lilac_convar` | `1` | `-1` = log only, `0` = disabled, `1` = kick, `2` = ban. |
 | `lilac_network_veto` | `1` | Ignore timing-based detections for players with a bad connection. |
 | `lilac_macro` | `0` | `-1` = log only, `0` = disabled, `1` = enabled. |
@@ -106,7 +102,8 @@ Without the extension, or without a URL, this feature does nothing.
 **Q: What is Autoshoot?**\
 A: Autoshoot is when a cheat fires a perfect 1-tick shot.\
 It's quite common for cheats to do this when using aimbot.\
-Autoshoot detections work by detecting 1-tick perfect shots that lead to a kill twice in a row (Autoshoot will get logged if another aimbot type was detected tho).
+Autoshoot detections work by detecting 1-tick perfect shots that lead to a kill twice in a row (Autoshoot will get logged if another aimbot type was detected tho).\
+Below 60 tick, a quick click of a hand also takes 1 tick. There it takes 8 of these kills in a row, 42 if the other clicks of the player are always very quick too, or 60 clicks of 1 tick in a row.
 
 You *can* get a false positive for Autoshoot, but that should be very rare.\
 It is possible to trigger a false positive if you use "bind mwheeldown/up +attack", as scroll (for some reason) does perfect 1-tick input.\
@@ -114,6 +111,12 @@ That said, if someone has to go out of their way to do something stupid and abno
 If this is a problem for you, you can set `lilac_aimbot_autoshoot` to `0`.
 
 Important thing to note about Autoshoot, because this feature shoots for you, you cannot tell if someone is using Autoshoot by spectating them, or through STV demos. Autoshoot isn't visible in demos or for spectators.
+
+**Q: What are Shot-Return, Aim-Shake and Shot-Leave?**\
+A: Signs of aimbot taken on the bullets that hit. 8 of the last 30 with the same sign are one detection. `Hits: 24 of 115` in the log means 24 of the 115 checked on this map had the sign.\
+Shot-Return: only the shot had another angle, the aim was back right after it (silent aim or no spread).\
+Aim-Shake: the aim went back and forth in almost every command (no spread or silent aim). On low tick servers, a hand that shakes very fast can look the same.\
+Shot-Leave: a still aim turned to the target, shot, and left right after (aimbot that limits its steps).
 
 **Q: What is NoLerp?**\
 A: "NoLerp" is when cheats set their interpolation to 0ms (or lower than the minimum possible).\
@@ -130,12 +133,19 @@ Note: Lilac currently does not check for yaw, so some desyncs are still possible
 A: No.\
 Macros are just when a player is using a script to input buttons for them (AutoHotKey for instance), or by using scroll to spam some input.\
 This is why Macro detections can only ban for 15 to 60 minutes, and no more.\
+A detection is 20 presses in one second. A server below 60 tick can't see that many, there it is 20 presses in a row with the key up for a single tick. At 30 tick, a macro with 30 or more presses a second looks like a key held down, also for the game.\
 Macro detections are by default disabled, because most servers don't care about this, and because they can produce false positives. If you enable them, `lilac_macro -1` (log only) is recommended, and treat the logs as a hint, not as proof.
 
 **Q: Does Lilac ban for high ping?**\
 A: Not quite.\
 The optional high ping kicker (which is disabled by default) in Lilac bans players for 3 minutes, after that, they can reconnect.\
 The reason for this is simple, if you only kicked high ping players, they could instantly reconnect.
+
+**Q: Can a bad connection get someone banned for Speedhack?**\
+A: It shouldn't. Ping, packet loss, or many commands arriving at once are never used as proof. The module looks at two things a connection can't cause:
+
+ - **Fake choke**: the client tells the server how many packets it held back, and some cheats lie about it to break the server's clock correction. Above 300% in L4D2 (500% in the other games) no real connection is possible, and two checks in a row are a ban.
+ - **Created time**: a bad connection delays or loses commands, but it never makes new ones. Lilac adds up the seconds of commands each player sent beyond real time, and every 3 seconds is one detection. The worst ping of the player is added to the first 3 seconds, because a late line can deliver that much at once. Detections are forgotten after 10 minutes, and `lilac_speedhack` of them are a ban.
 
 **Q: What are the Infected damage and Survivor damage exploits? (L4D2 only)**\
 A: Some cheats let a player hit much faster than the game normally allows, dealing a huge amount of damage in a split second.\
@@ -160,7 +170,7 @@ A: Lilac follows the damage cvars of the game (`z_pounce_damage`, `z_charge_max_
 To find the right value, set `lilac_infected_damage 1`, play normally and look at the highest `DmgInWindow` of players you trust (the `Weapon` and `Type` of the line tell where the damage comes from). Use that value plus a margin of about 5%.
 
 **Q: Why does Lilac ignore some detections?**\
-A: To avoid false positives, some detections are ignored when the player has a bad connection (`lilac_network_veto`, `lilac_loss_fix`), was just teleported or spawned, or is a ghost in L4D2.\
+A: To avoid false positives, some detections are ignored when the player has a bad connection (`lilac_network_veto`, `lilac_loss_fix`), was just teleported or spawned, or is a ghost in L4D or L4D2.\
 The Speedhack check also pauses itself while the server's own tick rate is abnormal (server lag), which is logged as `speedhack detection paused`.\
 Also, the first detection of some modules (like Aimbot and Aimlock) is not logged, to avoid flagging one-off events.
 

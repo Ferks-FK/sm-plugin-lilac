@@ -79,14 +79,12 @@
 #define TELEMETRY_SPEEDHACK        (1 << 1)
 #define TELEMETRY_NETWORK          (1 << 2)
 #define TELEMETRY_DAMAGE           (1 << 3)
+#define TELEMETRY_BHOP             (1 << 4)
 
 /* What happened to the player, for Discord reports. */
 #define DISCORD_BANNED             0
 #define DISCORD_KICKED             1
 #define DISCORD_SUSPECT            2
-
-/* Report type that isn't a Lilac cheat (kept after the real ones). */
-#define DISCORD_CHEAT_TICKBASE     CHEAT_MAX
 
 #define BHOP_INDEX_MIN     0
 #define BHOP_INDEX_JUMP    1
@@ -126,12 +124,16 @@
  * ~0.6s of angle history that can still span the forced period. */
 #define CAMERA_FORCED_GRACE_SECS  1.0
 
-/* L4D2 infected are placed by the game while in ghost state and materialize
+/* L4D and L4D2 infected are placed by the game while in ghost state and materialize
  * or get teleported facing a survivor, which looks like an aimlock. Grace
  * covers the angle history that still spans the ghost period. */
 #define GHOST_GRACE_SECS  2.0
 #define AIMLOCK_REPEAT_SECS  1.0
 #define AIMLOCK_MIN_TRACK_DEG  0.1
+#define AIMLOCK_WINDOW       0.6   /* Seconds of commands to look at. */
+#define AIMLOCK_JUMP         20.0  /* Degrees in one command that count. */
+#define AIMLOCK_STUDY_JUMP   10.0  /* Only for the telemetry. */
+#define EYE_TICKS            128
 
 #define INFECTED_DMG_BAN_MIN 3
 #define SURVIVOR_DMG_BAN_MIN 3
@@ -153,15 +155,19 @@ char inf_dmg_class_name[9][] = {
 #define AIMBOT_BAN_MIN           5
 #define AIMBOT_BULLET_DMG        ((1 << 1) | (1 << 29)) /* DMG_BULLET, DMG_BUCKSHOT. */
 #define AIMBOT_MAX_TOTAL_DELTA   (180.0 * 2.5)
+#define AIMBOT_HITS_WINDOW       30 /* Last results kept for each sign, one bit each. */
+#define AIMBOT_HITS_LIMIT        8  /* Signs among them to write a line, and for a detection. */
 #define AIMBOT_FLAG_REPEAT       (1 << 0)
 #define AIMBOT_FLAG_AUTOSHOOT    (1 << 1)
 #define AIMBOT_FLAG_SNAP         (1 << 2)
 #define AIMBOT_FLAG_SNAP2        (1 << 3)
 #define AIMBOT_FLAG_SMOOTH       (1 << 4) /* Monotonic convergence: counters AimStep-style evasion. */
 #define AIMBOT_FLAG_JITTER       (1 << 5) /* High pre-shot angle variance combined with an accurate shot. */
+#define AIMBOT_FLAG_SHOT_RETURN  (1 << 6) /* Silent aim or no spread, on the bullets that hit. */
+#define AIMBOT_FLAG_AIM_SHAKE    (1 << 7) /* No spread or silent aim, on the bullets that hit. */
+#define AIMBOT_FLAG_SHOT_LEAVE   (1 << 8) /* Aimbot that limits its steps, on new targets. */
 
 #define SPEEDHACK_BAN_MIN    3
-#define SPEEDHACK_CMD_RATIO  1.9 /* Flag if cmds/sec > tickrate * this value. */
 
 /* Network safety veto. This is not a detector: it suppresses punishment when
  * the connection makes timing-based analysis unreliable. Aggregation is by
@@ -182,11 +188,11 @@ char inf_dmg_class_name[9][] = {
  * control, so a low threshold would let a cheater dodge detections by
  * lowering cl_cmdrate. Only extreme values veto. */
 #define NET_MAX_CHOKE    0.90
-/* Choke is a fraction from 0 to 1. A higher value is impossible on a real
- * connection: tickbase manipulation corrupts the netchan accounting and
- * inflates it to thousands of percent. Such a value is not evidence of a bad
- * connection, so it must not veto detections (the cheat would blind them). */
-#define NET_CHOKE_VALID_MAX  1.0
+/* A packet says how many were held before it, 255 at most, and the engine
+ * averages the last 128 (64 in older engines). A real connection can go over
+ * 100%, but never over 298% (497%). Above that the client is lying. */
+#define NET_FAKE_CHOKE_L4D2  3.0
+#define NET_FAKE_CHOKE       5.0
 
 #define STRFLAG_NEWLINE          (1 << 0) /* Carriage return or Newline. */
 #define STRFLAG_WIDE_CHAR_SPAM   (1 << 1) /* Lots of wide character spam. */
@@ -194,34 +200,11 @@ char inf_dmg_class_name[9][] = {
 #define DATABASE_BAN 0
 #define DATABASE_KICK -1
 
-#define TICKBASE_CLAMP_SECS   2
-#define TICKBASE_LOG_SECS    25
-
-/* Tickbase running ahead of the server, not behind. Log-only, see
- * lilac_tickbase_fix_log_ahead(). */
-#define TICKBASE_AHEAD_LOG_SECS  2
-
-/* A client this far ahead has corrupted loss/choke stats, so they must not
- * veto its detections. The Discord alert is for the extreme cases. */
-#define TICKBASE_RUNAWAY_SECS        5
-#define TICKBASE_RUNAWAY_ALERT_SECS  10
-#define TICKBASE_RUNAWAY_GRACE_SECS  60.0
-
-/* It also has to keep growing: a stable lead is a stutter or low FPS. */
-#define TICKBASE_RUNAWAY_GROWTH_SECS    2
-#define TICKBASE_RUNAWAY_GROWTH_WINDOW  10.0
-
-/* Right after a server stall the leads are not manipulation. */
-#define TICKBASE_RUNAWAY_LAG_GRACE_SECS 30.0
-
 #define PLUGIN_NAME      "[Lilac] Little Anti-Cheat"
 #define PLUGIN_AUTHOR    "J_Tanzanite, Ferks-FK"
 #define PLUGIN_DESC      "An opensource Anti-Cheat"
-#define PLUGIN_VERSION   "1.8.14"
+#define PLUGIN_VERSION   "1.9.0"
 #define PLUGIN_URL       "https://github.com/Ferks-FK/sm-plugin-lilac"
-
-/* Set to 0 to remove all shadow-metric code from the build. */
-#define LILAC_ANGLE_METRIC_DEBUG 1
 
 // ============================================================
 // Server lag detection
@@ -231,7 +214,6 @@ char inf_dmg_class_name[9][] = {
 #define SERVER_LAG_PAUSE_SECS       5.0
 #define SERVER_LAG_MAP_START_WAIT   15.0
 #define SERVER_LAG_CALIB_SAMPLES    15   // seconds of seeding before the rolling baseline goes live
-#define SERVER_LAG_CALIB_MIN_RATIO  0.5  // seed samples below nominal*this are rejected
 #define SERVER_LAG_BASELINE_ALPHA   0.05 // EWMA weight per healthy window (~20s to fully track a new sustained level)
 
 // TPS counting
@@ -256,16 +238,6 @@ bool  g_bServerLagLogged     = false;
 
 // Tracks whether the TPS window has been armed after the grace period.
 bool  g_bTPSWindowArmed      = false;
-
-// Tracks whether the server is currently in a lag pause state.
-float g_flTickbaseLastLog[MAXPLAYERS + 1];
-float g_flTickbaseAheadLastLog[MAXPLAYERS + 1];
-float g_flTickbaseRunawayStart[MAXPLAYERS + 1];
-float g_flTickbaseRunawayLast[MAXPLAYERS + 1];
-float g_flTickbaseRunawayBaseTime[MAXPLAYERS + 1];
-int   g_iTickbaseRunawayBase[MAXPLAYERS + 1];
-bool  g_bTickbaseRunawayConfirmed[MAXPLAYERS + 1];
-bool  g_bTickbaseRunawayAlerted[MAXPLAYERS + 1];
 
 /* Convars. */
 Convar hcvar[CVAR_MAX]; /* ConVar = built in SourceMod  |  Convar = kidfearless's convar_class */
@@ -317,11 +289,15 @@ int macro_max;
 int bhop_settings[BHOP_MAX];
 int bhop_settings_min[BHOP_MAX];
 
+/* Value of lilac_log_extra from which a line gets the extra information. */
+#define LOG_EXTRA_NONE   0
+#define LOG_EXTRA_BAN    1
+#define LOG_EXTRA_ALL    2
+
 char line_buffer[2048];
 char dateformat[512] = "%Y/%m/%d %H:%M:%S";
 char log_file[PLATFORM_MAX_PATH];
 char smooth_telemetry_log_file[PLATFORM_MAX_PATH];
-char angle_metric_log_file[PLATFORM_MAX_PATH];
 char speedhack_shadow_log_file[PLATFORM_MAX_PATH];
 char damage_clock_log_file[PLATFORM_MAX_PATH];
 char aimbot_shot_log_file[PLATFORM_MAX_PATH];
@@ -344,6 +320,7 @@ float playerinfo_time_camera_forced[MAXPLAYERS + 1];
 float playerinfo_time_ghost[MAXPLAYERS + 1];
 float playerinfo_time_aimlock[MAXPLAYERS + 1];
 float playerinfo_time_aimlock_hit[MAXPLAYERS + 1];
+float playerinfo_aimlock_logged[MAXPLAYERS + 1];
 float playerinfo_time_process_aimlock[MAXPLAYERS + 1];
 float playerinfo_angles[MAXPLAYERS + 1][CMD_LENGTH][3];
 float playerinfo_time_usercmd[MAXPLAYERS + 1][CMD_LENGTH];
