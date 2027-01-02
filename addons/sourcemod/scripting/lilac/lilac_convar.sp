@@ -18,6 +18,7 @@
 
 
 static int query_failed[MAXPLAYERS + 1];
+static bool query_missing[MAXPLAYERS + 1]; /* No answer to a ConVar since the last round. */
 
 /* Games where a rule is checked, one bit per engine. The normal value of a
  * ConVar can change from one game to another. */
@@ -124,6 +125,7 @@ static bool query_waiting[MAXPLAYERS + 1][sizeof(convar_rules)];
 void lilac_convar_reset_client(int client)
 {
 	query_failed[client] = 0;
+	query_missing[client] = false;
 
 	for (int i = 0; i < sizeof(convar_rules); i++)
 		query_waiting[client][i] = false;
@@ -131,12 +133,20 @@ void lilac_convar_reset_client(int client)
 
 public Action timer_query(Handle timer)
 {
+	static int step = 0;
+
 	if (!icvar[CVAR_ENABLE] || !icvar[CVAR_CONVAR])
 		return Plugin_Continue;
 
 	/* sv_cheats recently changed or is set to 1, abort. */
 	if (GetTime() < time_sv_cheats || sv_cheats)
 		return Plugin_Continue;
+
+	/* Ask a few at a time. With all the answers at once, the game of the
+	 * player holds the commands until it can send more data. */
+	int batch = (sizeof(convar_rules) + QUERY_STEPS - 1) / QUERY_STEPS;
+	int first = step * batch;
+	step = (step + 1) % QUERY_STEPS;
 
 	for (int i = 1; i <= MaxClients; i++) {
 		if (!is_player_valid(i) || IsFakeClient(i))
@@ -150,14 +160,13 @@ public Action timer_query(Handle timer)
 		if (playerinfo_banned_flags[i][CHEAT_CONVAR])
 			continue;
 
-		/* One ConVar left without an answer is enough to fail. */
-		bool missing = false;
-		for (int rule = 0; rule < sizeof(convar_rules); rule++)
-			missing |= query_waiting[i][rule];
+		/* One ConVar left without an answer is enough to fail the round. */
+		if (first == 0) {
+			query_failed[i] = query_missing[i] ? query_failed[i] + 1 : 0;
+			query_missing[i] = false;
+		}
 
-		query_failed[i] = missing ? query_failed[i] + 1 : 0;
-
-		if (query_failed[i] >= QUERY_MAX_FAILURES) {
+		if (first == 0 && query_failed[i] >= QUERY_MAX_FAILURES) {
 			if (icvar[CVAR_LOG_MISC]) {
 				lilac_log_setup_client(i);
 				Format(line_buffer, sizeof(line_buffer),
@@ -176,10 +185,11 @@ public Action timer_query(Handle timer)
 			continue;
 		}
 
-		for (int rule = 0; rule < sizeof(convar_rules); rule++) {
+		for (int rule = first; rule < first + batch && rule < sizeof(convar_rules); rule++) {
 			if (!(convar_rules[rule].games & (1 << view_as<int>(g_bGame))))
 				continue;
 
+			query_missing[i] |= query_waiting[i][rule];
 			query_waiting[i][rule] = true;
 			QueryClientConVar(i, convar_rules[rule].name, query_reply, rule);
 		}

@@ -164,7 +164,7 @@ public void OnPluginStart()
     forwardhandleallow = CreateGlobalForward("lilac_allow_cheat_detection",
         ET_Event, Param_Cell, Param_Cell);
 
-    CreateTimer(QUERY_TIMER, timer_query, _, TIMER_REPEAT);
+    CreateTimer(QUERY_TIMER / QUERY_STEPS, timer_query, _, TIMER_REPEAT);
     CreateTimer(5.0, timer_check_ping, _, TIMER_REPEAT);
     CreateTimer(5.0, timer_check_lerp, _, TIMER_REPEAT);
     CreateTimer(1.0, timer_check_speedhack, _, TIMER_REPEAT);
