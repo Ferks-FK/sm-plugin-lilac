@@ -113,7 +113,8 @@
 
 #define QUERY_MAX_FAILURES   24
 #define QUERY_TIMEOUT        30
-#define QUERY_TIMER          5.0
+#define QUERY_TIMER          5.0 /* Seconds to ask a player for every ConVar. */
+#define QUERY_STEPS          20  /* Parts of that time, each one asks for a few. */
 
 #define AIMLOCK_BAN_MIN   5
 
@@ -217,7 +218,7 @@ char inf_dmg_class_name[9][] = {
 #define PLUGIN_NAME      "[Lilac] Little Anti-Cheat"
 #define PLUGIN_AUTHOR    "J_Tanzanite, Ferks-FK"
 #define PLUGIN_DESC      "An opensource Anti-Cheat"
-#define PLUGIN_VERSION   "1.8.14"
+#define PLUGIN_VERSION   "1.8.15"
 #define PLUGIN_URL       "https://github.com/Ferks-FK/sm-plugin-lilac"
 
 /* Set to 0 to remove all shadow-metric code from the build. */

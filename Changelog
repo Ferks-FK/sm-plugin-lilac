@@ -1,3 +1,6 @@
+1.8.15
+- ConVar: ask for a few ConVars at a time. Asking for all of them at once, since 1.8.13, held the commands of every player for 50 to 70 ms every 5 seconds. A full check still takes 5 seconds.
+
 1.8.14
 - Aimlock: fix an error in Left 4 Dead, CS:S and DoD:S that filled the error log and stopped the module. It had not worked there since 1.8.3.
 - Aimlock: ignore infected in ghost state in Left 4 Dead too, not only in Left 4 Dead 2.
